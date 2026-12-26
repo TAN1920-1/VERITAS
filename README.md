@@ -1,0 +1,262 @@
+# VERITAS — Code Understanding & Practical Verification Platform
+
+**Core philosophy:** *Verify understanding through evidence, not AI detection.*
+
+VERITAS is an academic assessment platform that evaluates whether a student genuinely
+understands the code they submitted. It combines a deterministic Python-AST analysis
+engine, an AI viva (question-and-answer) session, a Dockerized practical-verification
+sandbox, and an evidence-based rubric report — and it produces a complete assessment
+**fully offline**, with optional LLM providers used only as a quality enhancement.
+
+> **Maintaining this file:** `README.md` is the single, authoritative project README.
+> Detailed, per-task change history is kept in [`IMPLEMENTATION_REPORT.md`](file:///d:/techfiesta/IMPLEMENTATION_REPORT.md).
+
+---
+
+## 1. What the platform does
+
+1. **Upload & analyze** — a faculty member creates an assessment (with a weighted rubric);
+   a student uploads a `.py` submission, which is parsed with the standard-library `ast`
+   module (never executed).
+2. **AI Viva** — the engine generates exactly 5 grounded questions from the student's real
+   code (functions, loops, edge cases, complexity). The student answers; weak answers get
+   **at most one** follow-up question.
+3. **Practical verification** — the engine generates a code-modification task with tests,
+   validates those tests against a reference solution, then runs the student's solution in
+   an isolated Docker sandbox.
+4. **Evidence report** — a **4-layer** evidence synthesis (Code Analysis, Viva, Practical,
+   Evidence Report) mapped onto each rubric criterion, with cross-verification and
+   confidence scoring. Faculty review remains authoritative.
+
+---
+
+## 2. Monorepo structure
+
+```
+techfiesta/
+├── apps/
+│   ├── api/                     # FastAPI backend
+│   │   └── app/
+│   │       ├── core/            # config, database, deps, errors, security
+│   │       ├── routers/         # auth, assessments, submissions, viva, practical, evidence, demo, health
+│   │       ├── schemas/         # Pydantic v2 request/response models
+│   │       ├── services/        # AST analyzer, rule engine, LLM service, sandbox, evidence
+│   │       │   └── providers/   # gemini | openai-compatible | ollama
+│   │       └── utils/           # access control, ObjectId helpers
+│   └── web/                     # Next.js (App Router) frontend
+│       ├── app/                 # routes: login, register, activate, account, faculty, student, submissions/*
+│       ├── components/          # app-shell, submission-nav, ui primitives
+│       └── lib/                 # api client, shared types
+├── packages/
+│   └── prompts/                 # versioned prompt templates (question_generation, viva_followup,
+│                                #   evidence_generation, concept_extraction, practical_generation)
+├── eval/
+│   ├── samples/                 # seeded demo submissions (binary_search_range, lru_cache, dijkstra_router)
+│   └── evaluation/              # cached LLM responses for offline demo (sample_a/b/c_cache.json)
+├── docker-compose.yml
+└── .env.example
+```
+
+---
+
+## 3. Tech stack
+
+| Layer | Technology |
+|-------|-----------|
+| Frontend | Next.js (App Router), React, TypeScript, Tailwind CSS, Monaco Editor |
+| Backend | FastAPI, Pydantic v2, Motor (async MongoDB) |
+| Intelligence | Python `ast` analyzer + deterministic rule engine (12 categories), optional LLM providers |
+| Persistence | MongoDB |
+| Sandbox | Docker (`python:3.11-slim`, no network, memory/CPU/PID limits) |
+| Auth | JWT, roles: `student` / `faculty` / `admin` |
+
+---
+
+## 4. Quick start
+
+### 4.1 Configure environment
+
+```bash
+cp .env.example .env
+```
+
+The stack runs **fully offline by default** — no LLM key is required. See [section 6](#6-key-environment-variables) to enable an optional provider.
+
+### 4.2 Docker Compose (recommended)
+
+```bash
+docker compose up --build
+```
+
+- Frontend: http://localhost:3000
+- API + OpenAPI docs: http://localhost:8000/docs
+
+> Code changes are baked into the images, so rebuild the affected service after edits, e.g.
+> `docker compose up --build -d web` or `docker compose up --build -d api`.
+
+### 4.3 Local development
+
+**Backend (`apps/api`):**
+
+```bash
+cd apps/api
+python -m venv .venv
+.venv\Scripts\activate            # Windows  (source .venv/bin/activate on macOS/Linux)
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+```
+
+**Frontend (`apps/web`):**
+
+```bash
+cd apps/web
+npm install
+npm run dev                       # http://localhost:3000
+```
+
+---
+
+## 5. Default accounts & onboarding
+
+| Role | How to obtain |
+|------|---------------|
+| Admin | Seeded (when `SEED_DEFAULT_ADMIN=true`): `admin@university.edu` / `Admin@12345` |
+| Faculty | Admin issues an activation token from the Faculty Console; faculty completes registration at `/activate` |
+| Student | Self-register at `/register` |
+
+- The demo invite token (`FACULTY_INVITE_TOKEN`, default `faculty-activation-demo-token`) is single-use — issue a fresh invitation per faculty account.
+- **Demo data:** an admin can call `POST /demo/seed` (Faculty Console → *Seed Demo*) to load the
+  "CS201: Algorithms & Data Structures" assessment and three sample student personas with
+  contrasting AI-assistance levels.
+
+---
+
+## 6. Key environment variables
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `MONGODB_URI` | `mongodb://localhost:27017` | MongoDB connection |
+| `MONGODB_DB_NAME` | `veritas` | Database name |
+| `CORS_ORIGINS` | `http://localhost:3000` | Allowed frontend origins |
+| `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | API base URL used by the frontend |
+| `SECRET_KEY` | dev value | JWT signing key — **change in production** |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | see defaults | Bootstrap admin credentials |
+| `FACULTY_INVITE_TOKEN` | `faculty-activation-demo-token` | Single-use faculty invitation |
+| `LLM_PROVIDER` | `openai` | `openai` \| `gemini` \| `ollama` |
+| `LLM_API_KEY` | *(empty)* | Provider key (omit for offline) |
+| `LLM_MODEL` | `gpt-4o-mini` | Model name (e.g. `qwen3:1.7b` for Ollama) |
+| `LLM_BASE_URL` | `https://api.openai.com/v1` | API base (Ollama in Docker: `http://host.docker.internal:11434/v1`) |
+| `LLM_ENHANCEMENT_ENABLED` | `true` | Toggle optional live LLM enhancement |
+| `LLM_ENHANCEMENT_TIMEOUT_SECONDS` | `4.0` | Hard ceiling before falling back to rule-based results |
+| `LLM_HEALTH_COOLDOWN_SECONDS` | `60` | Provider skip window after a failure |
+| `LLM_MAX_CONCURRENCY` | `1` | Max simultaneous inference requests |
+| `LLM_DEMO_CACHE_ENABLED` | `true` | Serve curated demo responses offline |
+| `SANDBOX_*` | see `.env.example` | Docker sandbox image, timeout, memory, CPU, PID and output limits |
+
+---
+
+## 7. The evidence report (how it is built)
+
+The report renders **one card per rubric criterion** defined on the assessment (the number of
+cards equals the number of rubric criteria, e.g. 3 or 4). Each card contains **three evidence
+columns** — Code, Viva, Practical — and per-criterion `status`, `evaluation_source` and
+`confidence`:
+
+- **Deterministic baseline (always available):** [`evidence_service.py`](file:///d:/techfiesta/apps/api/app/services/evidence_service.py)
+  classifies each criterion name into an evidence profile (`logic` / `complexity` / `clarity` /
+  `practical`) and builds **criterion-specific** evidence:
+  - *Code* — control-flow facts for logic, complexity indicators for complexity, structure/naming
+    for clarity, modification candidates for practical.
+  - *Viva* — only the viva questions whose `question_type` is relevant to that criterion
+    (e.g. `complexity_tradeoff`/`design_choice` → complexity); falls back to the overall ratio
+    when no criterion-specific questions exist.
+  - *Practical* — populated only for the practical criterion (sandbox pass/fail).
+  - `status` ∈ `Supported` / `Partial` / `Needs review`; `confidence` folds the relevant answer
+    ratio with the presence of real code, and is capped (≤ 0.45) for `Needs review`.
+- **Optional LLM enhancement:** when a provider is configured *and* `LLM_ENHANCEMENT_ENABLED=true`,
+  a prompt-driven pass can replace the baseline; demo submissions use the cached responses in
+  `eval/evaluation/`. Enhancement timeout/failure silently keeps the rule-based baseline.
+- **Role rules:** faculty/admin can regenerate the report and record overrides; students see a
+  **read-only** report (no regenerate/override controls).
+- **Design invariant:** unvalidated practical tests (failing against the reference solution) are
+  marked *advisory / not auto-graded* so students are never penalised by a bad generated test.
+
+---
+
+## 8. Proctoring & anti-cheating
+
+While a student is on a proctored surface the browser watches for window/tab switching and
+records every occurrence:
+
+- **Surfaces:** Submit Code (`/student/submit`), AI Viva (only while a session is `in_progress`),
+  and the Practical sandbox (only once a task exists).
+- **Detection:** the Page Visibility API (`document.visibilitychange`) plus the window `blur`
+  event, de-duplicated with a short cooldown so a single switch counts once.
+- **Response:** a blocking acknowledgement overlay ("Focus lost — recorded as violation #N")
+  appears when the student returns; the event is stored with a server-side timestamp.
+- **Persistence:** violations live on the submission (`proctoring_violation_count` +
+  `proctoring_events`). Once the count reaches `PROCTORING_FLAG_THRESHOLD` (default **3**), the
+  submission is flagged for faculty review.
+- **Faculty visibility:** the Evidence Report shows the violation count and a timestamped list.
+
+> **Limitation (by design):** a browser cannot truly *block* tab/window switching. VERITAS therefore
+> uses a **detect → warn → log → flag** model rather than a hard lockout (which would require kiosk
+> mode, a fullscreen/Electron wrapper, or an OS-level lock). The guard is centralized in
+> [`proctoring-guard.tsx`](file:///d:/techfiesta/apps/web/components/proctoring-guard.tsx).
+
+---
+
+## 9. API overview
+
+All routes are under the backend root (default `http://localhost:8000`).
+
+| Group | Selected endpoints |
+|-------|--------------------|
+| Health | `GET /health` |
+| Auth | `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/register`, `POST /auth/activate`, `GET /auth/universities`, `PATCH /auth/profile`, `POST /auth/change-password` |
+| Assessments | `POST /assessments`, `GET /assessments`, `GET /assessments/{id}`, `PATCH /assessments/{id}`, `DELETE /assessments/{id}` |
+| Submissions | `POST /submissions`, `GET /submissions`, `GET /submissions/{id}`, `POST /submissions/{id}/analyze`, `POST /submissions/{id}/proctoring` |
+| Viva | `GET /viva/{submission_id}`, `POST /viva/{submission_id}/start`, `POST /viva/{session_id}/answer` |
+| Practical | `GET /practical/{submission_id}`, `POST /practical/{submission_id}/generate`, `POST /practical/{task_id}/run`, `GET /practical/{task_id}/runs` |
+| Evidence | `GET /evidence/{submission_id}`, `POST /evidence/{submission_id}/generate`, `PATCH /evidence/{submission_id}/review` |
+| Demo | `POST /demo/seed` |
+
+Interactive docs: http://localhost:8000/docs
+
+---
+
+## 10. Testing
+
+```bash
+cd apps/api
+.venv\Scripts\python.exe -m pytest -q          # Windows
+# source .venv/bin/activate && pytest -q       # macOS/Linux
+```
+
+Frontend type-check:
+
+```bash
+cd apps/web
+npx tsc --noEmit -p tsconfig.json
+```
+
+Offline intelligence benchmark:
+
+```bash
+cd apps/api
+.venv\Scripts\python.exe -m scripts.benchmark_intelligence
+```
+
+See [`IMPLEMENTATION_REPORT.md`](file:///d:/techfiesta/IMPLEMENTATION_REPORT.md) for the latest
+recorded pass/skip counts and benchmark figures.
+
+---
+
+## 11. Project conventions
+
+- **Hard constraints:** rubric weights must total exactly 100%; student submissions are limited to
+  100 KB `.py` files; AI Viva is limited to 5 grounded questions with a single-follow-up rule;
+  optional AI must never block the assessment workflow.
+- **Light theme only** (derived from the design reference) — avoid dark-mode utilities on light backgrounds.
+- **Provider diagnostics** are never shown to students; they are mapped to clean status codes.
+- **Change log:** record every task's changes in [`IMPLEMENTATION_REPORT.md`](file:///d:/techfiesta/IMPLEMENTATION_REPORT.md).

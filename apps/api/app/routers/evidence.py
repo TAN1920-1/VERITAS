@@ -1,0 +1,181 @@
+from datetime import datetime, timezone
+from typing import Any, Dict
+from fastapi import APIRouter, Depends
+from app.core.config import PROCTORING_FLAG_THRESHOLD
+from app.core.database import get_database
+from app.core.deps import require_roles
+from app.core.errors import VeritasError
+from app.schemas.evidence import (
+    CriterionEvidence,
+    EvidenceReportResponse,
+    EvidenceReviewRequest,
+    FacultyDecision,
+    ProctoringEvent,
+)
+from app.services.auth_service import ROLE_ADMIN, ROLE_FACULTY, ROLE_STUDENT
+from app.services.evidence_service import generate_evidence_report
+from app.utils.access import ensure_submission_access
+from app.utils.oid import parse_object_id, serialize_doc
+
+router = APIRouter(prefix="/evidence", tags=["evidence"])
+
+ANY_ROLE = (ROLE_STUDENT, ROLE_FACULTY, ROLE_ADMIN)
+
+
+async def _enrich_evidence(db, ev_doc: dict, sub: dict) -> EvidenceReportResponse:
+    s = serialize_doc(ev_doc)
+    assessment_title = None
+    if sub.get("assessment_id"):
+        a_doc = await db.assessments.find_one({"_id": parse_object_id(sub["assessment_id"])})
+        if a_doc:
+            assessment_title = a_doc.get("title")
+
+    raw_events = sub.get("proctoring_events", []) or []
+    violation_count = int(
+        sub.get("proctoring_violation_count", len(raw_events)) or 0
+    )
+    proctoring_events: list[ProctoringEvent] = []
+    for e in raw_events[-20:]:
+        try:
+            proctoring_events.append(ProctoringEvent(**e))
+        except Exception:
+            continue
+
+    return EvidenceReportResponse(
+        id=s["id"],
+        submission_id=s["submission_id"],
+        assessment_title=assessment_title,
+        student_identifier=sub.get("student_identifier"),
+        original_filename=sub.get("original_filename"),
+        rubric_results=[CriterionEvidence(**r) for r in s.get("rubric_results", [])],
+        overall_summary=s.get("overall_summary", ""),
+        faculty_decision=FacultyDecision(**s.get("faculty_decision", {})),
+        llm_source=s.get("llm_source", "live"),
+        proctoring_violation_count=violation_count,
+        proctoring_flagged=violation_count >= PROCTORING_FLAG_THRESHOLD,
+        proctoring_events=proctoring_events,
+        created_at=s["created_at"],
+        updated_at=s["updated_at"],
+    )
+
+
+async def _generate_and_store(db, submission_id: str, sub: dict) -> dict:
+    a_oid = parse_object_id(sub["assessment_id"], "assessment_id")
+    assessment = await db.assessments.find_one({"_id": a_oid})
+    if not assessment:
+        raise VeritasError("Assessment not found.", status_code=404, code="NOT_FOUND")
+
+    viva = await db.viva_sessions.find_one({"submission_id": submission_id})
+    task = await db.practical_tasks.find_one({"submission_id": submission_id})
+    latest_run = None
+    if task:
+        latest_run = await db.runs.find_one(
+            {"practical_task_id": str(task["_id"])}, sort=[("created_at", -1)]
+        )
+
+    generated, llm_source = await generate_evidence_report(
+        source_code=sub["source_code"],
+        ast_summary=sub.get("artifact_summary") or {},
+        rubric_criteria=assessment.get("rubric_criteria", []),
+        viva_session=viva,
+        practical_task=task,
+        latest_run=latest_run,
+        demo_sample_key=sub.get("demo_sample_key"),
+    )
+
+    now = datetime.now(timezone.utc)
+    doc = {
+        "submission_id": submission_id,
+        "rubric_results": generated["rubric_results"],
+        "overall_summary": generated["overall_summary"],
+        "faculty_decision": {
+            "overall_decision": "pending",
+            "reviewer_note": "",
+            "reviewed_at": None,
+        },
+        "llm_source": llm_source,
+        "created_at": now,
+        "updated_at": now,
+    }
+    res = await db.evidence.insert_one(doc)
+    return await db.evidence.find_one({"_id": res.inserted_id})
+
+
+@router.get("/{submission_id}", response_model=EvidenceReportResponse)
+async def get_evidence(
+    submission_id: str, user: Dict[str, Any] = Depends(require_roles(*ANY_ROLE))
+):
+    db = get_database()
+    sub_oid = parse_object_id(submission_id, "submission_id")
+    sub = await db.submissions.find_one({"_id": sub_oid})
+    if not sub:
+        raise VeritasError("Submission not found.", status_code=404, code="NOT_FOUND")
+    ensure_submission_access(user, sub)
+
+    ev = await db.evidence.find_one({"submission_id": submission_id})
+    if not ev:
+        ev = await _generate_and_store(db, submission_id, sub)
+
+    return await _enrich_evidence(db, ev, sub)
+
+
+@router.post("/{submission_id}/generate", response_model=EvidenceReportResponse)
+async def regenerate_evidence(
+    submission_id: str,
+    user: Dict[str, Any] = Depends(require_roles(ROLE_FACULTY, ROLE_ADMIN)),
+):
+    db = get_database()
+    sub_oid = parse_object_id(submission_id, "submission_id")
+    sub = await db.submissions.find_one({"_id": sub_oid})
+    if not sub:
+        raise VeritasError("Submission not found.", status_code=404, code="NOT_FOUND")
+    ensure_submission_access(user, sub)
+
+    await db.evidence.delete_many({"submission_id": submission_id})
+    ev = await _generate_and_store(db, submission_id, sub)
+    return await _enrich_evidence(db, ev, sub)
+
+
+@router.patch("/{submission_id}/review", response_model=EvidenceReportResponse)
+async def review_evidence(
+    submission_id: str,
+    payload: EvidenceReviewRequest,
+    user: Dict[str, Any] = Depends(require_roles(ROLE_FACULTY, ROLE_ADMIN)),
+):
+    db = get_database()
+    sub_oid = parse_object_id(submission_id, "submission_id")
+    sub = await db.submissions.find_one({"_id": sub_oid})
+    if not sub:
+        raise VeritasError("Submission not found.", status_code=404, code="NOT_FOUND")
+
+    ev = await db.evidence.find_one({"submission_id": submission_id})
+    if not ev:
+        raise VeritasError("Evidence report not found.", status_code=404, code="NOT_FOUND")
+
+    rubric_results = list(ev.get("rubric_results", []))
+    overrides_map = {o.criterion_name: o for o in payload.criterion_overrides}
+    for item in rubric_results:
+        ov = overrides_map.get(item["criterion_name"])
+        if ov:
+            item["faculty_override_status"] = ov.override_status
+            item["faculty_override_reason"] = ov.override_reason
+
+    now = datetime.now(timezone.utc)
+    faculty_decision = {
+        "overall_decision": payload.overall_decision,
+        "reviewer_note": payload.reviewer_note,
+        "reviewed_at": now,
+    }
+
+    await db.evidence.update_one(
+        {"_id": ev["_id"]},
+        {
+            "$set": {
+                "rubric_results": rubric_results,
+                "faculty_decision": faculty_decision,
+                "updated_at": now,
+            }
+        },
+    )
+    updated = await db.evidence.find_one({"_id": ev["_id"]})
+    return await _enrich_evidence(db, updated, sub)
