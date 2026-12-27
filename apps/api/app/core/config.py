@@ -21,6 +21,14 @@ ROOT_DIR = _resolve_root()
 # before a submission is flagged for faculty attention.
 PROCTORING_FLAG_THRESHOLD = 3
 
+# Proctoring: marks deducted from the provisional (rubric-derived) mark for each
+# recorded focus/tab-switch violation.
+PROCTORING_MARK_PENALTY = 5
+
+# Proctoring: number of violations (warnings) before a submission is suspended.
+# Once reached, further viva answers / practical runs are blocked pending review.
+PROCTORING_SUSPENSION_THRESHOLD = 5
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(

@@ -3,9 +3,47 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from pydantic import BaseModel, Field
 
+from app.core.config import PROCTORING_MARK_PENALTY
 from app.services.ast_analyzer import format_numbered_code
 from app.services.llm_service import llm
 from app.services.prompt_loader import load_prompt_template, render_prompt
+
+
+# How much of a criterion's weight a status is worth, on a 0–100 basis.
+_STATUS_MARK_FACTOR = {"Supported": 1.0, "Partial": 0.6, "Needs review": 0.2}
+
+
+def compute_provisional_mark(
+    rubric_results: List[Dict[str, Any]],
+    weight_by_name: Dict[str, float],
+    violation_count: int,
+) -> float:
+    """A provisional 0–100 mark derived from the rubric, minus a proctoring penalty.
+
+    VERITAS stores rubric *statuses* rather than numeric marks, so this is an
+    explicit provisional estimate: each criterion contributes
+    ``weight × status_factor`` (Supported=100, Partial=60, Needs review=20), and
+    every recorded proctoring violation deducts ``PROCTORING_MARK_PENALTY`` marks.
+    The result is floored at zero. Faculty confirmation is always required.
+    """
+    count = len(rubric_results)
+    if count == 0:
+        base = 0.0
+    else:
+        default_weight = 100.0 / count
+        weighted = 0.0
+        total_weight = 0.0
+        for r in rubric_results:
+            weight = weight_by_name.get(r.get("criterion_name")) or default_weight
+            if weight <= 0:
+                weight = default_weight
+            factor = _STATUS_MARK_FACTOR.get(r.get("status", "Needs review"), 0.2)
+            weighted += weight * factor
+            total_weight += weight
+        base = (weighted / total_weight) * 100.0 if total_weight else 0.0
+
+    penalty = PROCTORING_MARK_PENALTY * max(0, violation_count)
+    return round(max(0.0, base - penalty), 1)
 
 
 class GeneratedCriterionEvidence(BaseModel):

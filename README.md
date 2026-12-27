@@ -192,17 +192,43 @@ records every occurrence:
   and the Practical sandbox (only once a task exists).
 - **Detection:** the Page Visibility API (`document.visibilitychange`) plus the window `blur`
   event, de-duplicated with a short cooldown so a single switch counts once.
-- **Response:** a blocking acknowledgement overlay ("Focus lost — recorded as violation #N")
+- **Benign blur is ignored:** on the submission form the OS file picker legitimately blurs the
+  window, so the guard suppresses the signal while the picker is open (`suppressRef`) — choosing a
+  file is never counted as a violation.
+- **Fullscreen lock:** the AI Viva and Practical sandboxes require fullscreen. Entering is attempted
+  automatically and, if the browser blocks it (no user gesture), a "Fullscreen Required" overlay
+  asks the student to enter; leaving fullscreen (e.g. pressing `Esc`) is itself recorded as a
+  violation. Unsupported browsers skip the fullscreen gate instead of dead-ending the student.
+  The submission form (`/student/submit`) is *not* fullscreen-gated — the OS file picker takes the
+  window out of fullscreen during upload — but it still detects tab switches.
+- **Response:** a blocking acknowledgement overlay ("Focus lost — recorded as violation #N of 5")
   appears when the student returns; the event is stored with a server-side timestamp.
+- **Warning count:** each proctored surface shows a live `Warnings: N/5` counter next to the
+  proctoring notice.
+- **Mark penalty:** every violation deducts `PROCTORING_MARK_PENALTY` (default **5**) marks from a
+  *provisional* 0–100 mark. VERITAS stores rubric statuses rather than numeric marks, so the mark is
+  computed as `Σ(weight × status_factor)` (Supported = 100, Partial = 60, Needs review = 20) minus
+  the penalty, floored at zero. It is shown on the Evidence Report and always requires faculty
+  confirmation.
+- **Suspension:** once the count reaches `PROCTORING_SUSPENSION_THRESHOLD` (default **5**), the
+  submission is suspended — a non-dismissible overlay locks the student's surface and the API
+  blocks further work (`POST /viva/{session_id}/answer` and `POST /practical/{task_id}/run` return
+  `403 SUBMISSION_SUSPENDED`) pending faculty review.
 - **Persistence:** violations live on the submission (`proctoring_violation_count` +
   `proctoring_events`). Once the count reaches `PROCTORING_FLAG_THRESHOLD` (default **3**), the
   submission is flagged for faculty review.
-- **Faculty visibility:** the Evidence Report shows the violation count and a timestamped list.
+- **Faculty visibility:** the Evidence Report shows the violation count, the provisional mark and
+  penalty, a suspension badge, and a timestamped event list.
 
 > **Limitation (by design):** a browser cannot truly *block* tab/window switching. VERITAS therefore
-> uses a **detect → warn → log → flag** model rather than a hard lockout (which would require kiosk
-> mode, a fullscreen/Electron wrapper, or an OS-level lock). The guard is centralized in
+> uses a **detect → warn → log → flag** model plus a fullscreen gate, rather than a hard lockout
+> (which would require kiosk mode, an Electron wrapper, or an OS-level lock). The guard is
+> centralized in
 > [`proctoring-guard.tsx`](file:///d:/techfiesta/apps/web/components/proctoring-guard.tsx).
+
+> **Applying frontend changes:** the `web` container serves a compiled production build, so any edit
+> under `apps/web/` requires `docker compose up --build -d web` and a hard browser refresh
+> (`Ctrl+Shift+R`).
 
 ---
 

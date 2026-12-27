@@ -135,6 +135,7 @@ export interface Submission {
   evidence_status?: string | null;
   proctoring_violation_count?: number;
   proctoring_flagged?: boolean;
+  proctoring_suspended?: boolean;
 }
 
 export interface AnalysisResponse {
@@ -279,7 +280,10 @@ export interface EvidenceReport {
   llm_source: string;
   proctoring_violation_count?: number;
   proctoring_flagged?: boolean;
+  proctoring_suspended?: boolean;
   proctoring_events?: ProctoringEvent[];
+  provisional_mark?: number | null;
+  proctoring_penalty?: number;
   created_at: string;
   updated_at: string;
 }

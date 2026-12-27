@@ -18,7 +18,7 @@ from app.services.practical_service import (
     generate_practical_task,
 )
 from app.services.sandbox_runner import sandbox
-from app.utils.access import ensure_submission_access
+from app.utils.access import ensure_not_suspended, ensure_submission_access
 from app.utils.oid import parse_object_id, serialize_doc
 
 router = APIRouter(prefix="/practical", tags=["practical"])
@@ -209,6 +209,13 @@ async def run_practical_code(
 ):
     db = get_database()
     task = await _ensure_access_for_task(db, user, task_id)
+
+    # A suspended submission (repeated proctoring violations) blocks further work.
+    sub = await db.submissions.find_one(
+        {"_id": parse_object_id(task["submission_id"], "submission_id")}
+    )
+    if sub:
+        ensure_not_suspended(sub)
 
     result = await sandbox.run(
         student_code=payload.submitted_code,

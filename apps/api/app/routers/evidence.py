@@ -1,7 +1,11 @@
 from datetime import datetime, timezone
 from typing import Any, Dict
 from fastapi import APIRouter, Depends
-from app.core.config import PROCTORING_FLAG_THRESHOLD
+from app.core.config import (
+    PROCTORING_FLAG_THRESHOLD,
+    PROCTORING_MARK_PENALTY,
+    PROCTORING_SUSPENSION_THRESHOLD,
+)
 from app.core.database import get_database
 from app.core.deps import require_roles
 from app.core.errors import VeritasError
@@ -13,7 +17,7 @@ from app.schemas.evidence import (
     ProctoringEvent,
 )
 from app.services.auth_service import ROLE_ADMIN, ROLE_FACULTY, ROLE_STUDENT
-from app.services.evidence_service import generate_evidence_report
+from app.services.evidence_service import compute_provisional_mark, generate_evidence_report
 from app.utils.access import ensure_submission_access
 from app.utils.oid import parse_object_id, serialize_doc
 
@@ -25,10 +29,15 @@ ANY_ROLE = (ROLE_STUDENT, ROLE_FACULTY, ROLE_ADMIN)
 async def _enrich_evidence(db, ev_doc: dict, sub: dict) -> EvidenceReportResponse:
     s = serialize_doc(ev_doc)
     assessment_title = None
+    weight_by_name: Dict[str, float] = {}
     if sub.get("assessment_id"):
         a_doc = await db.assessments.find_one({"_id": parse_object_id(sub["assessment_id"])})
         if a_doc:
             assessment_title = a_doc.get("title")
+            for c in a_doc.get("rubric_criteria", []) or []:
+                weight = c.get("weight")
+                if isinstance(weight, (int, float)) and weight > 0:
+                    weight_by_name[c.get("name")] = float(weight)
 
     raw_events = sub.get("proctoring_events", []) or []
     violation_count = int(
@@ -41,19 +50,27 @@ async def _enrich_evidence(db, ev_doc: dict, sub: dict) -> EvidenceReportRespons
         except Exception:
             continue
 
+    rubric_results = s.get("rubric_results", [])
+    provisional_mark = compute_provisional_mark(
+        rubric_results, weight_by_name, violation_count
+    )
+
     return EvidenceReportResponse(
         id=s["id"],
         submission_id=s["submission_id"],
         assessment_title=assessment_title,
         student_identifier=sub.get("student_identifier"),
         original_filename=sub.get("original_filename"),
-        rubric_results=[CriterionEvidence(**r) for r in s.get("rubric_results", [])],
+        rubric_results=[CriterionEvidence(**r) for r in rubric_results],
         overall_summary=s.get("overall_summary", ""),
         faculty_decision=FacultyDecision(**s.get("faculty_decision", {})),
         llm_source=s.get("llm_source", "live"),
         proctoring_violation_count=violation_count,
         proctoring_flagged=violation_count >= PROCTORING_FLAG_THRESHOLD,
+        proctoring_suspended=violation_count >= PROCTORING_SUSPENSION_THRESHOLD,
         proctoring_events=proctoring_events,
+        provisional_mark=provisional_mark,
+        proctoring_penalty=PROCTORING_MARK_PENALTY * max(0, violation_count),
         created_at=s["created_at"],
         updated_at=s["updated_at"],
     )

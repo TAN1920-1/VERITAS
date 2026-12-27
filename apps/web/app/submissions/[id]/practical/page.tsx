@@ -15,7 +15,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import type { PracticalRun, PracticalTask } from "@/lib/types";
+import type { PracticalRun, PracticalTask, Submission } from "@/lib/types";
 import { SubmissionNav } from "@/components/submission-nav";
 import { ProctoringGuard, ProctoringNotice } from "@/components/proctoring-guard";
 import { Badge } from "@/components/ui/badge";
@@ -33,6 +33,7 @@ export default function PracticalVerificationPage() {
   const submissionId = params.id;
 
   const [task, setTask] = useState<PracticalTask | null>(null);
+  const [submission, setSubmission] = useState<Submission | null>(null);
   const [code, setCode] = useState("");
   const [runs, setRuns] = useState<PracticalRun[]>([]);
   const [latestRun, setLatestRun] = useState<PracticalRun | null>(null);
@@ -40,12 +41,17 @@ export default function PracticalVerificationPage() {
   const [generating, setGenerating] = useState(false);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Running proctoring warning count (seeded from the submission on load).
+  const [warningCount, setWarningCount] = useState(0);
 
   useEffect(() => {
     const load = async () => {
       setLoading(true);
       setError(null);
       try {
+        const sub = await api.getSubmission(submissionId);
+        setSubmission(sub);
+        setWarningCount(sub.proctoring_violation_count ?? 0);
         const t = await api.getPractical(submissionId);
         setTask(t);
         setCode(t.original_code);
@@ -112,6 +118,9 @@ export default function PracticalVerificationPage() {
         active={Boolean(task)}
         context="Practical Task"
         submissionId={submissionId}
+        initialViolationCount={submission?.proctoring_violation_count ?? 0}
+        onViolation={setWarningCount}
+        enforceFullscreen
       />
       <SubmissionNav submissionId={submissionId} />
 
@@ -125,7 +134,7 @@ export default function PracticalVerificationPage() {
           </p>
           {task && (
             <div className="mt-2">
-              <ProctoringNotice context="Practical Task" />
+              <ProctoringNotice context="Practical Task" violationCount={warningCount} />
             </div>
           )}
         </div>

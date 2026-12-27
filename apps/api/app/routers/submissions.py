@@ -3,7 +3,7 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
 
-from app.core.config import PROCTORING_FLAG_THRESHOLD
+from app.core.config import PROCTORING_FLAG_THRESHOLD, PROCTORING_SUSPENSION_THRESHOLD
 from app.core.database import get_database
 from app.core.deps import require_roles
 from app.core.errors import VeritasError
@@ -63,6 +63,7 @@ async def _enrich_submission(db, doc: dict) -> SubmissionResponse:
     count = _proctoring_count(doc)
     s["proctoring_violation_count"] = count
     s["proctoring_flagged"] = count >= PROCTORING_FLAG_THRESHOLD
+    s["proctoring_suspended"] = count >= PROCTORING_SUSPENSION_THRESHOLD
 
     return SubmissionResponse(**s)
 
@@ -260,5 +261,7 @@ async def record_proctoring_event(
     updated = await db.submissions.find_one({"_id": doc["_id"]})
     count = _proctoring_count(updated or {})
     return ProctoringStatusResponse(
-        violation_count=count, flagged=count >= PROCTORING_FLAG_THRESHOLD
+        violation_count=count,
+        flagged=count >= PROCTORING_FLAG_THRESHOLD,
+        suspended=count >= PROCTORING_SUSPENSION_THRESHOLD,
     )

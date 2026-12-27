@@ -21,6 +21,7 @@ class ProctoringEventInput(BaseModel):
 class ProctoringStatusResponse(BaseModel):
     violation_count: int = 0
     flagged: bool = False
+    suspended: bool = False
 
 
 class SubmissionResponse(BaseModel):
@@ -45,3 +46,4 @@ class SubmissionResponse(BaseModel):
     evidence_status: Optional[str] = None
     proctoring_violation_count: int = 0
     proctoring_flagged: bool = False
+    proctoring_suspended: bool = False

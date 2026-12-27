@@ -182,7 +182,7 @@ export const api = {
     submissionId: string,
     payload: { event_type?: string; context?: string; detail?: string }
   ) =>
-    request<{ violation_count: number; flagged: boolean }>(
+    request<{ violation_count: number; flagged: boolean; suspended: boolean }>(
       `/submissions/${submissionId}/proctoring`,
       jsonInit("POST", payload)
     ),

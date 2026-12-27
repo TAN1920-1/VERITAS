@@ -219,6 +219,46 @@ export default function EvidenceReportPage() {
             </CardContent>
           </Card>
 
+          {/* Provisional mark: rubric-derived, reduced by the proctoring penalty */}
+          {typeof report.provisional_mark === "number" && (
+            <Card
+              className={
+                report.proctoring_suspended ? "border-light-error-container" : undefined
+              }
+            >
+              <CardHeader className="pb-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <CardTitle>Provisional Mark</CardTitle>
+                  {report.proctoring_suspended && (
+                    <Badge variant="danger">
+                      Suspended — proctoring threshold reached
+                    </Badge>
+                  )}
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-2 font-body text-body-sm">
+                <div className="flex items-end gap-2">
+                  <span className="font-headline text-headline-lg text-light-on-surface">
+                    {report.provisional_mark}
+                  </span>
+                  <span className="pb-1 text-light-on-surface-subtle">/ 100</span>
+                </div>
+                <p className="text-light-on-surface-muted">
+                  Provisional only — computed from the rubric statuses and reduced by 5
+                  marks for each proctoring violation. Faculty confirmation is required
+                  before this mark is final.
+                </p>
+                {(report.proctoring_penalty ?? 0) > 0 && (
+                  <p className="text-light-warning">
+                    &minus;{report.proctoring_penalty} marks deducted for{" "}
+                    {report.proctoring_violation_count} proctoring violation
+                    {report.proctoring_violation_count === 1 ? "" : "s"}.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
           {/* Proctoring violations (focus/tab-switch during proctored surfaces) */}
           {(report.proctoring_violation_count ?? 0) > 0 && (
             <Card className="border-light-warning-container bg-light-warning-container/40">
@@ -228,7 +268,11 @@ export default function EvidenceReportPage() {
                   <div className="font-title text-title-md">
                     Proctoring: {report.proctoring_violation_count} focus/tab-switch
                     violation{report.proctoring_violation_count === 1 ? "" : "s"} recorded
-                    {report.proctoring_flagged ? " — flagged for review" : ""}
+                    {report.proctoring_suspended
+                      ? " — submission suspended"
+                      : report.proctoring_flagged
+                      ? " — flagged for review"
+                      : ""}
                   </div>
                   <p>
                     The student left a proctored window (AI Viva, Practical Task, or

@@ -17,7 +17,7 @@ from app.services.analysis_service import run_submission_analysis
 from app.services.auth_service import ROLE_ADMIN, ROLE_FACULTY, ROLE_STUDENT
 from app.services.llm_service import llm
 from app.services.viva_service import evaluate_viva_answer, generate_grounded_questions
-from app.utils.access import ensure_submission_access
+from app.utils.access import ensure_not_suspended, ensure_submission_access
 from app.utils.oid import parse_object_id, serialize_doc
 
 router = APIRouter(prefix="/viva", tags=["viva"])
@@ -194,6 +194,7 @@ async def submit_viva_answer(
     if not sub:
         raise VeritasError("Submission not found.", status_code=404, code="NOT_FOUND")
     ensure_submission_access(user, sub)
+    ensure_not_suspended(sub)
 
     questions = session.get("questions", [])
     q_idx = next(

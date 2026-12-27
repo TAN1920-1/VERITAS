@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, CheckCircle2, FileCode2, Upload } from "lucide-react";
 import { api } from "@/lib/api";
@@ -35,6 +35,18 @@ function SubmitFormContent() {
   // Focus/tab-switch violations seen while this form was open. There is no
   // submission id yet, so the count is forwarded when the submission is created.
   const [proctoringCount, setProctoringCount] = useState(0);
+  // Opening the OS file picker legitimately blurs the window; suppress the
+  // proctoring signal while it is open so choosing a file is not flagged.
+  const pickerSuppressRef = useRef(false);
+
+  useEffect(() => {
+    // Once the picker closes the window regains focus — clear the suppression.
+    const clearSuppress = () => {
+      pickerSuppressRef.current = false;
+    };
+    window.addEventListener("focus", clearSuppress);
+    return () => window.removeEventListener("focus", clearSuppress);
+  }, []);
 
   useEffect(() => {
     api
@@ -49,6 +61,7 @@ function SubmitFormContent() {
   }, [assessmentId]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    pickerSuppressRef.current = false;
     setError(null);
     const selected = e.target.files?.[0];
     if (!selected) {
@@ -110,10 +123,13 @@ function SubmitFormContent() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
+      {/* Tab-switch proctoring only: fullscreen is not enforced here because the
+          OS file picker takes the window out of fullscreen during upload. */}
       <ProctoringGuard
         active
         context="Submission"
         onViolation={setProctoringCount}
+        suppressRef={pickerSuppressRef}
       />
       <div>
         <h1 className="font-headline text-headline-lg text-light-on-surface">
@@ -124,7 +140,7 @@ function SubmitFormContent() {
           explain your implementation approach.
         </p>
         <div className="mt-2">
-          <ProctoringNotice context="submission" />
+          <ProctoringNotice context="submission" violationCount={proctoringCount} />
         </div>
       </div>
 
@@ -194,6 +210,10 @@ function SubmitFormContent() {
                   type="file"
                   accept=".py"
                   onChange={handleFileChange}
+                  onClick={() => {
+                    // The OS picker is about to steal focus — do not count it.
+                    pickerSuppressRef.current = true;
+                  }}
                   className="hidden"
                 />
               </label>

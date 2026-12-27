@@ -59,6 +59,11 @@ class EvidenceReportResponse(BaseModel):
     llm_source: str = "live"
     proctoring_violation_count: int = 0
     proctoring_flagged: bool = False
+    proctoring_suspended: bool = False
     proctoring_events: List[ProctoringEvent] = Field(default_factory=list)
+    # Provisional 0–100 mark derived from the rubric statuses, minus the
+    # per-violation proctoring penalty. Always requires faculty confirmation.
+    provisional_mark: Optional[float] = None
+    proctoring_penalty: int = 0
     created_at: datetime
     updated_at: datetime

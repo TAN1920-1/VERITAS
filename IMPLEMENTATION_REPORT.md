@@ -220,6 +220,119 @@ VERITAS completes a full student viva — code upload → AST analysis → exact
 
 > Newest entries at the top. `README.md` is the single authoritative project README; this file is the detailed per-task history.
 
+### 2026-12-27 — Proctoring: mark penalty, warning count, and suspension at 5
+
+**Requested:** when a student switches tabs, deduct marks (5 per violation), show a warning count,
+and after 5 warnings suspend the submission.
+
+**Backend**
+- `apps/api/app/core/config.py` — new `PROCTORING_MARK_PENALTY = 5` and
+  `PROCTORING_SUSPENSION_THRESHOLD = 5`.
+- `apps/api/app/services/evidence_service.py` — new `compute_provisional_mark(rubric_results,
+  weight_by_name, violation_count)`: a provisional 0–100 mark = `Σ(weight × status_factor)`
+  (Supported 1.0 / Partial 0.6 / Needs review 0.2) minus `5 × violations`, floored at 0. (There is no
+  numeric mark stored anywhere else, hence "provisional".)
+- `apps/api/app/utils/access.py` — `is_submission_suspended()` and `ensure_not_suspended()` (raises
+  `403 SUBMISSION_SUSPENDED`).
+- `apps/api/app/routers/submissions.py` — `SubmissionResponse.proctoring_suspended`; the proctoring
+  endpoint's `ProctoringStatusResponse` now returns `suspended`.
+- `apps/api/app/routers/evidence.py` + `schemas/evidence.py` — `EvidenceReportResponse` gains
+  `proctoring_suspended`, `provisional_mark`, `proctoring_penalty`; the mark is computed from the
+  assessment's rubric weights.
+- `apps/api/app/routers/viva.py` / `practical.py` — `submit_viva_answer` and `run_practical_code`
+  now call `ensure_not_suspended(sub)` so a suspended submission cannot continue.
+
+**Frontend**
+- `apps/web/components/proctoring-guard.tsx` — `PROCTORING_SUSPENSION_THRESHOLD` (5); new
+  `initialViolationCount` option (seeds the counter so a reload keeps the count and stays
+  suspended); `suspended` in the hook state; a non-dismissible **Submission Suspended** overlay;
+  `ProctoringNotice` now shows a live `Warnings: N/5` counter.
+- `apps/web/app/submissions/[id]/viva/page.tsx` and `practical/page.tsx` — seed the guard from
+  `submission.proctoring_violation_count`, track the count, and show it.
+- `apps/web/app/student/submit/page.tsx` — notice shows the live count.
+- `apps/web/app/submissions/[id]/evidence/page.tsx` — new **Provisional Mark** card (mark, penalty,
+  suspension badge) and a suspension note on the proctoring card.
+- `apps/web/lib/types.ts` / `api.ts` — new fields/types.
+
+**Verification:** `npx tsc --noEmit` → exit 0; `python -m py_compile` on all changed API modules →
+exit 0; `docker compose up --build -d api web`.
+
+### 2026-12-27 — Proctoring: no fullscreen gate on the submission form
+
+**Symptom:** Going to "new submission" showed the blocking **"Fullscreen Required"** overlay, which
+stopped the student from selecting a file.
+
+**Root cause:** `enforceFullscreen` was set on the submission form, and the OS file picker takes the
+window out of fullscreen, so the gate reappeared after (and around) file selection — impractical for
+a form whose entire purpose is uploading a file.
+
+**Fix:** removed `enforceFullscreen` from `apps/web/app/student/submit/page.tsx`. The submission form
+now uses **tab-switch detection only** (with the existing `suppressRef` file-picker exemption).
+Fullscreen remains enforced on the AI Viva and Practical surfaces.
+
+**Verification:** `npx tsc --noEmit -p tsconfig.json` → exit 0; `docker compose up --build -d web`.
+
+### 2026-12-27 — Fix: file upload falsely flagged as a proctoring violation
+
+**Symptom:** On the submission form, opening the OS file picker to choose a `.py` file showed the
+"Focus Lost" warning.
+
+**Root cause:** the native file dialog steals window focus, so the guard's `window.blur` listener
+registered a violation even though the student never left the task.
+
+**Fix**
+- `apps/web/components/proctoring-guard.tsx` — new optional `suppressRef?: { current: boolean }`
+  option. `registerViolation` returns early while it is `true`.
+- `apps/web/app/student/submit/page.tsx` — a `pickerSuppressRef` is set to `true` on the file
+  input's `onClick` (just before the dialog opens) and cleared on the input's `onChange` and on the
+  window `focus` event (fired when the dialog closes). The ref is passed to `ProctoringGuard`.
+- Real tab switches (`visibilitychange`) remain detected; only the benign picker blur is ignored.
+
+**Verification:** `npx tsc --noEmit -p tsconfig.json` → exit 0; `docker compose up --build -d web`.
+
+### 2026-12-27 — Proctoring: fullscreen lock added
+
+**Requested:** strengthen proctoring beyond warn+log — the student chose "Add fullscreen lock".
+
+**What changed**
+- `apps/web/components/proctoring-guard.tsx` — new `enforceFullscreen` option on
+  `useProctoringGuard` / `ProctoringGuard`. When enabled and the surface is active:
+  - fullscreen is requested on activation (best-effort — browsers need a user gesture);
+  - if the request is blocked, a blocking **"Fullscreen Required"** overlay prompts the student to
+    enter via a button (a real user gesture, so it succeeds);
+  - a `fullscreenchange` / `webkitfullscreenchange` listener flags `fullscreen_exit` as a violation
+    **only after** a successful entry (so a blocked first request is not miscounted);
+  - leaving the surface (`active` → false) resets the engaged state;
+  - `fullscreenApiAvailable()` guards against browsers without the API (e.g. iPhone Safari) — the
+    gate is skipped rather than dead-ending the student;
+  - WebKit-prefixed (`webkit*`) fallbacks for older Safari.
+- `apps/web/app/submissions/[id]/viva/page.tsx`, `apps/web/app/submissions/[id]/practical/page.tsx`,
+  `apps/web/app/student/submit/page.tsx` — pass `enforceFullscreen` to the guard.
+
+**Verification:** `npx tsc --noEmit -p tsconfig.json` → exit 0; `docker compose up --build -d web`
+rebuilt and restarted the `web` container.
+
+**Docs:** README section 8 updated with the fullscreen-lock behaviour and the frontend rebuild note.
+
+### 2026-12-27 — Fix: proctoring warning never appeared (stale web image)
+
+**Symptom:** Switching tabs on the Submission, AI Viva and Practical screens produced no warning
+overlay.
+
+**Root cause:** the `web` container runs a *baked* production build (`npm run build` + `npm start`,
+with no source volume mount — see [apps/web/Dockerfile](file:///d:/techfiesta/apps/web/Dockerfile)).
+The proctoring code was present in the source tree but absent from the running image; verified with
+`grep -rl 'Focus Lost During' /app/.next` returning 0 inside the container.
+
+**Fix:** rebuilt the image with `docker compose up --build -d web`. Post-rebuild verification:
+- `grep -rl 'Focus Lost During' /app/.next` → 8 matches in the container.
+- `GET /openapi.json` → `/submissions/{submission_id}/proctoring` route present.
+- `docker ps` → `veritas-mongodb` (healthy), `veritas-api`, `veritas-web` all up.
+
+**Note for future changes:** any edit under `apps/web/` requires
+`docker compose up --build -d web` to take effect (the source is compiled into the image, not
+mounted). A hard browser refresh (`Ctrl+Shift+R`) is also needed to drop cached JS chunks.
+
 ### 2026-12-27 — Proctoring: detect, warn and log window/tab switching
 
 **Feature requested:** A student must not be able to change the window (switch tabs/apps) while

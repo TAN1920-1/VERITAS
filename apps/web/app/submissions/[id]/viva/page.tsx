@@ -111,6 +111,8 @@ export default function VivaPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Running proctoring warning count (seeded from the submission on load).
+  const [warningCount, setWarningCount] = useState(0);
   // 0 = analyzing code, 1 = preparing questions (reflects real pipeline stages).
   const [intelStage, setIntelStage] = useState(0);
 
@@ -128,6 +130,7 @@ export default function VivaPage() {
       try {
         const sub = await api.getSubmission(submissionId);
         setSubmission(sub);
+        setWarningCount(sub.proctoring_violation_count ?? 0);
         try {
           const existing = await api.getViva(submissionId);
           setSession(existing);
@@ -220,6 +223,9 @@ export default function VivaPage() {
         active={vivaActive}
         context="AI Viva"
         submissionId={submissionId}
+        initialViolationCount={submission?.proctoring_violation_count ?? 0}
+        onViolation={setWarningCount}
+        enforceFullscreen
       />
       <SubmissionNav submissionId={submissionId} />
 
@@ -233,7 +239,7 @@ export default function VivaPage() {
           </p>
           {vivaActive && (
             <div className="mt-2">
-              <ProctoringNotice context="AI Viva" />
+              <ProctoringNotice context="AI Viva" violationCount={warningCount} />
             </div>
           )}
         </div>
