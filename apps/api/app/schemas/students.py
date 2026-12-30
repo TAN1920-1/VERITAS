@@ -36,6 +36,25 @@ class StudentBulkCreateItem(BaseModel):
 
 class StudentBulkCreateRequest(BaseModel):
     students: List[StudentBulkCreateItem] = Field(..., min_length=1, max_length=200)
+    reason: Optional[str] = Field(default=None, max_length=300)
+
+
+class StudentActivityEntry(BaseModel):
+    submission_id: str
+    assessment_id: str
+    assessment_title: Optional[str] = None
+    original_filename: Optional[str] = None
+    submitted_at: datetime
+    analysis_status: str = "pending"
+    viva_status: Optional[str] = None
+    practical_status: Optional[str] = None
+    evidence_decision: Optional[str] = None
+    provisional_mark: Optional[float] = None
+
+
+class StudentDetailResponse(StudentResponse):
+    activated_at: Optional[datetime] = None
+    activity: List[StudentActivityEntry] = Field(default_factory=list)
 
 
 class StudentBulkCreated(BaseModel):
@@ -58,3 +77,5 @@ class StudentBulkCreateResponse(BaseModel):
 
 class StudentStatusUpdate(BaseModel):
     status: Literal["active", "suspended"]
+    # Audit reason, recorded when an administrator suspends/reactivates an account.
+    reason: Optional[str] = Field(default=None, max_length=300)

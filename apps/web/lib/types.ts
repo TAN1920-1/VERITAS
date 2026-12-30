@@ -27,15 +27,172 @@ export interface University {
   domain?: string | null;
 }
 
-export interface Invitation {
-  token: string;
+export type InvitationStatus = "pending" | "accepted" | "expired" | "revoked";
+export type ServiceState = "operational" | "degraded" | "down" | "not_configured";
+
+export interface InvitationSummary {
+  id: string;
   role: string;
-  university_id: string;
+  name?: string | null;
+  email?: string | null;
+  department?: string | null;
+  issuer_name?: string | null;
+  university_id?: string | null;
+  university_name?: string | null;
+  status: InvitationStatus;
+  expires_at: string;
+  created_at: string;
+  accepted_at?: string | null;
+  revoked_at?: string | null;
+  revoke_reason?: string | null;
+}
+
+export interface InvitationCreated extends InvitationSummary {
+  token: string;
+}
+
+export interface Invitation {
+  id: string;
+  token?: string;
+  role: string;
+  name?: string | null;
+  department?: string | null;
+  university_id?: string | null;
   university_name?: string | null;
   email?: string | null;
+  status: InvitationStatus;
   expires_at: string;
-  used: boolean;
+  used?: boolean;
   created_at: string;
+  accepted_at?: string | null;
+  revoked_at?: string | null;
+  revoke_reason?: string | null;
+}
+
+export interface DashboardCounts {
+  students: number;
+  students_active: number;
+  students_suspended: number;
+  teachers: number;
+  teachers_active: number;
+  teachers_suspended: number;
+  pending_invitations: number;
+  assessments: number;
+  submissions: number;
+  reviews_pending: number;
+}
+
+export interface AdminActivityItem {
+  kind: "account" | "invitation" | "action" | string;
+  label: string;
+  detail?: string | null;
+  occurred_at: string;
+}
+
+export interface ServiceHealth {
+  key: string;
+  label: string;
+  status: ServiceState;
+  detail?: string | null;
+  remediation?: string | null;
+  response_ms?: number | null;
+  checked_at?: string | null;
+}
+
+export interface AdminOverview {
+  institution_name?: string | null;
+  counts: DashboardCounts;
+  recent_activity: AdminActivityItem[];
+  services: ServiceHealth[];
+  generated_at: string;
+}
+
+export interface Teacher {
+  id: string;
+  name: string;
+  email: string;
+  department?: string | null;
+  status: string;
+  university_id?: string | null;
+  university_name?: string | null;
+  assessments_owned: number;
+  assigned_courses: string[];
+  created_at: string;
+  last_login_at?: string | null;
+}
+
+export interface AuditEntry {
+  id: string;
+  action: string;
+  target_type: string;
+  target_id?: string | null;
+  target_label?: string | null;
+  reason?: string | null;
+  actor_id?: string | null;
+  actor_name?: string | null;
+  actor_email?: string | null;
+  actor_role?: string | null;
+  metadata: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface RubricOutcome {
+  criterion_name: string;
+  supported: number;
+  partial: number;
+  needs_review: number;
+  total: number;
+}
+
+export interface EngagementItem {
+  assessment_id: string;
+  assessment_title: string;
+  submissions: number;
+  students: number;
+  viva_completed: number;
+}
+
+export interface TeacherWorkload {
+  teacher_id: string;
+  teacher_name: string;
+  assessments_owned: number;
+  submissions_in_owned: number;
+  last_active_at?: string | null;
+}
+
+export interface ReviewStatusSummary {
+  pending: number;
+  approved: number;
+  overridden: number;
+  needs_followup: number;
+}
+
+export interface InstitutionAnalytics {
+  date_from?: string | null;
+  date_to?: string | null;
+  assessment_id?: string | null;
+  department?: string | null;
+  total_students: number;
+  total_teachers: number;
+  total_assessments: number;
+  total_submissions: number;
+  submission_completion_rate: number;
+  viva_completion_rate: number;
+  practical_completion_rate: number;
+  review_turnaround_hours?: number | null;
+  rubric_outcomes: RubricOutcome[];
+  student_engagement: EngagementItem[];
+  teacher_workload: TeacherWorkload[];
+  review_status: ReviewStatusSummary;
+  faculty_approved_reviews: number;
+  provisional_note: string;
+  generated_at: string;
+}
+
+export interface SystemStatusResponse {
+  status: "operational" | "degraded" | "down";
+  services: ServiceHealth[];
+  checked_at: string;
 }
 
 export interface RubricCriterion {
@@ -415,6 +572,24 @@ export interface Student {
   submission_count: number;
   created_at: string;
   last_login_at?: string | null;
+}
+
+export interface StudentActivityEntry {
+  submission_id: string;
+  assessment_id: string;
+  assessment_title?: string | null;
+  original_filename?: string | null;
+  submitted_at: string;
+  analysis_status: string;
+  viva_status?: string | null;
+  practical_status?: string | null;
+  evidence_decision?: string | null;
+  provisional_mark?: number | null;
+}
+
+export interface StudentDetail extends Student {
+  activated_at?: string | null;
+  activity: StudentActivityEntry[];
 }
 
 export interface StudentBulkCreateResponse {

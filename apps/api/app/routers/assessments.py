@@ -17,7 +17,10 @@ from app.utils.oid import parse_object_id, serialize_doc
 
 router = APIRouter(prefix="/assessments", tags=["assessments"])
 
-FACULTY = (ROLE_FACULTY, ROLE_ADMIN)
+# Authoring assessments is a *faculty* responsibility. Administrators monitor the
+# institution but must not create or edit course assignments, so these endpoints
+# deliberately do NOT accept the admin role.
+AUTHOR = (ROLE_FACULTY,)
 
 
 async def _to_response(db, doc: Dict[str, Any]) -> AssessmentResponse:
@@ -73,7 +76,7 @@ def _faculty_scope_query(user: Dict[str, Any], scope: str | None) -> Dict[str, A
 )
 async def create_assessment(
     payload: AssessmentCreate,
-    user: Dict[str, Any] = Depends(require_roles(*FACULTY)),
+    user: Dict[str, Any] = Depends(require_roles(*AUTHOR)),
 ):
     db = get_database()
     doc = payload.model_dump()
@@ -119,7 +122,7 @@ async def get_assessment(
 async def update_assessment(
     assessment_id: str,
     payload: AssessmentUpdate,
-    _: Dict[str, Any] = Depends(require_roles(*FACULTY)),
+    _: Dict[str, Any] = Depends(require_roles(*AUTHOR)),
 ):
     db = get_database()
     oid = parse_object_id(assessment_id, "assessment_id")
@@ -141,7 +144,7 @@ async def update_assessment(
     status_code=status.HTTP_201_CREATED,
 )
 async def duplicate_assessment(
-    assessment_id: str, user: Dict[str, Any] = Depends(require_roles(*FACULTY))
+    assessment_id: str, user: Dict[str, Any] = Depends(require_roles(*AUTHOR))
 ):
     """Clone an assessment (rubric, requirements, deadline) as a fresh draft.
 
@@ -176,7 +179,7 @@ async def duplicate_assessment(
 
 @router.delete("/{assessment_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_assessment(
-    assessment_id: str, _: Dict[str, Any] = Depends(require_roles(*FACULTY))
+    assessment_id: str, _: Dict[str, Any] = Depends(require_roles(*AUTHOR))
 ):
     db = get_database()
     oid = parse_object_id(assessment_id, "assessment_id")

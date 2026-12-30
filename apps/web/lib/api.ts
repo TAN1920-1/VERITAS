@@ -1,20 +1,27 @@
 import type {
+  AdminOverview,
   AnalysisResponse,
   Assessment,
   AssessmentAnalytics,
+  AuditEntry,
   AuthResponse,
   AuthUser,
   EvidenceReport,
-  Invitation,
+  InstitutionAnalytics,
+  InvitationCreated,
+  InvitationSummary,
   PracticalRun,
   PracticalTask,
   QuestionBankResponse,
   RubricCriterion,
   Student,
   StudentBulkCreateResponse,
+  StudentDetail,
   StudentPerformance,
   Submission,
   SubmissionTimeline,
+  SystemStatusResponse,
+  Teacher,
   University,
   VivaAnswerResponse,
   VivaSession,
@@ -196,13 +203,27 @@ export const api = {
 
     universities: () => request<University[]>("/auth/universities"),
 
-    listInvitations: () => request<Invitation[]>("/auth/invitations"),
+    listInvitations: () => request<InvitationSummary[]>("/auth/invitations"),
 
     createInvitation: (payload: {
-      university_id: string;
-      role: "faculty" | "admin";
-      email?: string;
-    }) => request<Invitation>("/auth/invitations", jsonInit("POST", payload)),
+      name: string;
+      email: string;
+      department?: string;
+      role?: "faculty" | "admin";
+      university_id?: string;
+    }) => request<InvitationCreated>("/auth/invitations", jsonInit("POST", payload)),
+
+    revokeInvitation: (invitationId: string, reason: string) =>
+      request<InvitationSummary>(
+        `/auth/invitations/${invitationId}/revoke`,
+        jsonInit("POST", { reason })
+      ),
+
+    resendInvitation: (invitationId: string) =>
+      request<InvitationCreated>(
+        `/auth/invitations/${invitationId}/resend`,
+        { method: "POST" }
+      ),
 
     updateProfile: (payload: {
       name?: string;
@@ -360,23 +381,87 @@ export const api = {
     );
   },
 
-  listStudents: (params?: { q?: string; status?: string }) => {
+  listStudents: (params?: {
+    q?: string;
+    status?: string;
+    course?: string;
+    activity?: string;
+    limit?: number;
+    skip?: number;
+  }) => {
     const qs = new URLSearchParams();
     if (params?.q) qs.set("q", params.q);
     if (params?.status) qs.set("status", params.status);
+    if (params?.course) qs.set("course", params.course);
+    if (params?.activity) qs.set("activity", params.activity);
+    if (params?.limit !== undefined) qs.set("limit", String(params.limit));
+    if (params?.skip !== undefined) qs.set("skip", String(params.skip));
     const suffix = qs.toString();
     return request<Student[]>(`/students${suffix ? `?${suffix}` : ""}`);
   },
+  getStudentDetail: (studentId: string) =>
+    request<StudentDetail>(`/students/${studentId}`),
   bulkCreateStudents: (
-    students: { name: string; email: string; student_number?: string }[]
+    students: { name: string; email: string; student_number?: string }[],
+    reason?: string
   ) =>
     request<StudentBulkCreateResponse>(
       "/students/bulk",
-      jsonInit("POST", { students })
+      jsonInit("POST", reason ? { students, reason } : { students })
     ),
-  setStudentStatus: (studentId: string, status: "active" | "suspended") =>
+  setStudentStatus: (
+    studentId: string,
+    status: "active" | "suspended",
+    reason?: string
+  ) =>
     request<Student>(
       `/students/${studentId}/status`,
-      jsonInit("PATCH", { status })
+      jsonInit("PATCH", reason ? { status, reason } : { status })
     ),
+
+  admin: {
+    overview: () => request<AdminOverview>("/admin/overview"),
+    listTeachers: (params?: { q?: string; status?: string; department?: string }) => {
+      const qs = new URLSearchParams();
+      if (params?.q) qs.set("q", params.q);
+      if (params?.status) qs.set("status", params.status);
+      if (params?.department) qs.set("department", params.department);
+      const suffix = qs.toString();
+      return request<Teacher[]>(`/admin/teachers${suffix ? `?${suffix}` : ""}`);
+    },
+    getTeacher: (teacherId: string) => request<Teacher>(`/admin/teachers/${teacherId}`),
+    setTeacherStatus: (
+      teacherId: string,
+      status: "active" | "suspended",
+      reason: string
+    ) =>
+      request<Teacher>(
+        `/admin/teachers/${teacherId}/status`,
+        jsonInit("PATCH", { status, reason })
+      ),
+    analytics: (params?: {
+      date_from?: string;
+      date_to?: string;
+      assessment_id?: string;
+      department?: string;
+    }) => {
+      const qs = new URLSearchParams();
+      if (params?.date_from) qs.set("date_from", params.date_from);
+      if (params?.date_to) qs.set("date_to", params.date_to);
+      if (params?.assessment_id) qs.set("assessment_id", params.assessment_id);
+      if (params?.department) qs.set("department", params.department);
+      const suffix = qs.toString();
+      return request<InstitutionAnalytics>(`/admin/analytics${suffix ? `?${suffix}` : ""}`);
+    },
+    systemStatus: () => request<SystemStatusResponse>("/admin/system-status"),
+    auditLog: (params?: { action?: string; q?: string; limit?: number; skip?: number }) => {
+      const qs = new URLSearchParams();
+      if (params?.action) qs.set("action", params.action);
+      if (params?.q) qs.set("q", params.q);
+      if (params?.limit !== undefined) qs.set("limit", String(params.limit));
+      if (params?.skip !== undefined) qs.set("skip", String(params.skip));
+      const suffix = qs.toString();
+      return request<AuditEntry[]>(`/admin/audit${suffix ? `?${suffix}` : ""}`);
+    },
+  },
 };

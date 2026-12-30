@@ -86,7 +86,13 @@ function useOutsideClick<T extends HTMLElement>(
   }, [ref, onOutside, active]);
 }
 
-export function GlobalSearch({ isPrivileged }: { isPrivileged: boolean }) {
+export function GlobalSearch({
+  isPrivileged,
+  isAdmin = false,
+}: {
+  isPrivileged: boolean;
+  isAdmin?: boolean;
+}) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -117,7 +123,9 @@ export function GlobalSearch({ isPrivileged }: { isPrivileged: boolean }) {
             group: "Students",
             label: st.name,
             sublabel: [st.email, st.student_number].filter(Boolean).join(" • "),
-            href: `/faculty/students?q=${encodeURIComponent(st.email)}`,
+            href: isAdmin
+              ? `/admin/students?q=${encodeURIComponent(st.email)}`
+              : `/faculty/students?q=${encodeURIComponent(st.email)}`,
           });
         }
         if (out.length >= 6) break;
@@ -151,14 +159,18 @@ export function GlobalSearch({ isPrivileged }: { isPrivileged: boolean }) {
           group: "Assessments",
           label: a.title,
           sublabel: `${a.status} • ${a.submission_count ?? 0} submission(s)`,
-          href: isPrivileged ? "/faculty#submissions" : "/student",
+          href: isAdmin
+            ? `/admin/analytics?assessment_id=${encodeURIComponent(a.id)}`
+            : isPrivileged
+              ? "/faculty#submissions"
+              : "/student",
         });
       }
       if (out.length >= 16) break;
     }
 
     return out;
-  }, [query, assessments, submissions, students, isPrivileged]);
+  }, [query, assessments, submissions, students, isPrivileged, isAdmin]);
 
   const go = (href: string) => {
     setOpen(false);

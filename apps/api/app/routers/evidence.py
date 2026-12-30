@@ -163,7 +163,7 @@ async def get_evidence(
 @router.post("/{submission_id}/generate", response_model=EvidenceReportResponse)
 async def regenerate_evidence(
     submission_id: str,
-    user: Dict[str, Any] = Depends(require_roles(ROLE_FACULTY, ROLE_ADMIN)),
+    user: Dict[str, Any] = Depends(require_roles(ROLE_FACULTY)),
 ):
     db = get_database()
     sub_oid = parse_object_id(submission_id, "submission_id")
@@ -181,7 +181,7 @@ async def regenerate_evidence(
 async def review_evidence(
     submission_id: str,
     payload: EvidenceReviewRequest,
-    user: Dict[str, Any] = Depends(require_roles(ROLE_FACULTY, ROLE_ADMIN)),
+    user: Dict[str, Any] = Depends(require_roles(ROLE_FACULTY)),
 ):
     db = get_database()
     sub_oid = parse_object_id(submission_id, "submission_id")

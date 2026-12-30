@@ -8,7 +8,6 @@ from app.core.database import get_database
 from app.core.deps import require_roles
 from app.core.errors import VeritasError
 from app.services.auth_service import (
-    ROLE_ADMIN,
     ROLE_FACULTY,
     ROLE_STUDENT,
     _upsert_university,
@@ -60,7 +59,7 @@ async def _ensure_assessment(db, doc: Dict[str, Any]) -> str:
 
 @router.post("/seed")
 async def seed_demo_data(
-    _: Dict[str, Any] = Depends(require_roles(ROLE_FACULTY, ROLE_ADMIN))
+    _: Dict[str, Any] = Depends(require_roles(ROLE_FACULTY))
 ):
     """
     Idempotently seed a repeatable demo environment:

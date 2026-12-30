@@ -8,8 +8,10 @@ import {
   Award,
   BarChart3,
   Gauge,
+  GraduationCap,
   History,
   Inbox,
+  KeyRound,
   LayoutDashboard,
   Library,
   ListChecks,
@@ -17,6 +19,7 @@ import {
   Menu,
   PlusSquare,
   Scale,
+  ScrollText,
   Upload,
   UserRound,
   Users,
@@ -31,9 +34,11 @@ const PUBLIC_ROUTES = ["/", "/register", "/activate"];
 
 // Routes that belong to a specific role. Paths not listed here are available to
 // any authenticated user (e.g. /account). This blocks a manually-typed URL from
-// crossing role boundaries, e.g. a student opening /faculty.
+// crossing role boundaries, e.g. an admin opening /faculty/assessments/new or a
+// student opening /admin.
 const ROLE_ROUTES: { prefix: string; roles: UserRole[] }[] = [
-  { prefix: "/faculty", roles: ["faculty", "admin"] },
+  { prefix: "/admin", roles: ["admin"] },
+  { prefix: "/faculty", roles: ["faculty"] },
   { prefix: "/student", roles: ["student"] },
   { prefix: "/status", roles: ["faculty", "admin"] },
 ];
@@ -122,27 +127,39 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const navItems = isPrivileged
+  const isAdmin = user.role === "admin";
+  const navItems = isAdmin
     ? [
-        { href: "/faculty", label: "Overview", icon: LayoutDashboard },
-        { href: "/faculty/assessments", label: "Manage Assessments", icon: ListChecks },
-        { href: "/faculty/assessments/new", label: "Create Assessment", icon: PlusSquare },
-        { href: "/faculty#submissions", label: "Student Submissions", icon: Inbox },
-        { href: "/faculty/analytics", label: "Analytics", icon: BarChart3 },
-        { href: "/faculty/compare", label: "Compare Students", icon: Scale },
-        { href: "/faculty/questions", label: "Question Bank", icon: Library },
-        { href: "/faculty/students", label: "Students", icon: Users },
-        { href: "/status", label: "System Status", icon: Activity },
+        { href: "/admin", label: "Overview", icon: LayoutDashboard },
+        { href: "/admin/students", label: "Students", icon: Users },
+        { href: "/admin/faculty", label: "Faculty", icon: GraduationCap },
+        { href: "/admin/invitations", label: "Faculty Invitations", icon: KeyRound },
+        { href: "/admin/analytics", label: "Analytics", icon: BarChart3 },
+        { href: "/admin/system-status", label: "System Status", icon: Activity },
+        { href: "/admin/audit", label: "Audit Log", icon: ScrollText },
         { href: "/account", label: "Account", icon: UserRound },
       ]
-    : [
-        { href: "/student", label: "Overview", icon: LayoutDashboard },
-        { href: "/student/submit", label: "Submit Code", icon: Upload },
-        { href: "/student/performance", label: "Performance", icon: Gauge },
-        { href: "/student/history", label: "History", icon: History },
-        { href: "/student/portfolio", label: "Portfolio", icon: Award },
-        { href: "/account", label: "Account", icon: UserRound },
-      ];
+    : isPrivileged
+      ? [
+          { href: "/faculty", label: "Overview", icon: LayoutDashboard },
+          { href: "/faculty/assessments", label: "Manage Assessments", icon: ListChecks },
+          { href: "/faculty/assessments/new", label: "Create Assessment", icon: PlusSquare },
+          { href: "/faculty#submissions", label: "Student Submissions", icon: Inbox },
+          { href: "/faculty/analytics", label: "Analytics", icon: BarChart3 },
+          { href: "/faculty/compare", label: "Compare Students", icon: Scale },
+          { href: "/faculty/questions", label: "Question Bank", icon: Library },
+          { href: "/faculty/students", label: "Students", icon: Users },
+          { href: "/status", label: "System Status", icon: Activity },
+          { href: "/account", label: "Account", icon: UserRound },
+        ]
+      : [
+          { href: "/student", label: "Overview", icon: LayoutDashboard },
+          { href: "/student/submit", label: "Submit Code", icon: Upload },
+          { href: "/student/performance", label: "Performance", icon: Gauge },
+          { href: "/student/history", label: "History", icon: History },
+          { href: "/student/portfolio", label: "Portfolio", icon: Award },
+          { href: "/account", label: "Account", icon: UserRound },
+        ];
 
   const subtitle =
     user.role === "student"
@@ -171,16 +188,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               VERITAS
             </span>
             <span className="font-label text-label-sm text-light-on-surface-subtle">
-              {isPrivileged ? "Faculty Console" : "Student Portal"}
+              {isAdmin ? "Admin Console" : isPrivileged ? "Faculty Console" : "Student Portal"}
             </span>
           </div>
         </div>
 
-        <nav aria-label={isPrivileged ? "Faculty navigation" : "Student navigation"} className="flex flex-col gap-1">
+        <nav
+          aria-label={isAdmin ? "Admin navigation" : isPrivileged ? "Faculty navigation" : "Student navigation"}
+          className="flex flex-col gap-1"
+        >
           {navItems.map((item) => {
             const Icon = item.icon;
             const base = item.href.split("#")[0];
-            const active = pathname === base;
+            const active =
+              pathname === base ||
+              (base !== "/admin" && base !== "/faculty" && base !== "/student" && pathname.startsWith(`${base}/`));
             return (
               <Link
                 key={item.href}
@@ -204,12 +226,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div
         className={cn(
           "border rounded-md p-gutter-md flex flex-col gap-1.5",
-          isPrivileged
-            ? "bg-warning-tint border-light-warning-container"
-            : "bg-light-surface-subtle border-light-outline-subtle"
+          isAdmin
+            ? "bg-primary-tint/40 border-light-outline-subtle"
+            : isPrivileged
+              ? "bg-warning-tint border-light-warning-container"
+              : "bg-light-surface-subtle border-light-outline-subtle"
         )}
       >
-        {isPrivileged ? (
+        {isAdmin ? (
+          <>
+            <span className="font-label text-label-sm text-light-primary">
+              INSTITUTION MANAGEMENT
+            </span>
+            <span className="font-body text-body-sm text-light-on-surface-muted">
+              Manage accounts, invitations, analytics and platform health. Assignment authoring belongs to teachers.
+            </span>
+          </>
+        ) : isPrivileged ? (
           <>
             <span className="font-label text-label-sm text-light-on-warning-container">
               HUMAN-IN-THE-LOOP
@@ -262,7 +295,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
-            <GlobalSearch isPrivileged={isPrivileged} />
+            <GlobalSearch isPrivileged={isPrivileged} isAdmin={isAdmin} />
           </div>
 
           <div className="flex items-center gap-gutter-md">
@@ -270,7 +303,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {user.role === "student" ? "Student" : user.role === "admin" ? "Admin" : "Faculty"}
             </span>
 
-            <NotificationBell isPrivileged={isPrivileged} />
+            {!isAdmin && <NotificationBell isPrivileged={isPrivileged} />}
 
             <div className="flex items-center gap-2.5 pl-gutter-sm border-l border-light-outline-subtle">
               <Link

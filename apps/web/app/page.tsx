@@ -23,7 +23,7 @@ export default function SignInPage() {
   const router = useRouter();
   const { login } = useAuth();
 
-  const [activeRole, setActiveRole] = useState<"student" | "faculty">("student");
+  const [activeRole, setActiveRole] = useState<"student" | "faculty" | "admin">("student");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -31,6 +31,8 @@ export default function SignInPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const isStudent = activeRole === "student";
+  const isFaculty = activeRole === "faculty";
+  const isAdmin = activeRole === "admin";
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -143,7 +145,7 @@ export default function SignInPage() {
           </div>
 
           {/* Role switcher */}
-          <div role="tablist" aria-label="Account role" className="grid grid-cols-2 gap-1.5 p-1 bg-light-surface-subtle rounded border border-light-outline-subtle">
+          <div role="tablist" aria-label="Account role" className="grid grid-cols-3 gap-1.5 p-1 bg-light-surface-subtle rounded border border-light-outline-subtle">
             <button
               type="button"
               role="tab"
@@ -162,17 +164,32 @@ export default function SignInPage() {
             <button
               type="button"
               role="tab"
-              aria-selected={!isStudent}
+              aria-selected={isFaculty}
               onClick={() => setActiveRole("faculty")}
               className={cn(
                 "flex items-center justify-center gap-2 py-2 px-3 rounded font-label text-label-md transition-colors duration-state-change",
-                !isStudent
+                isFaculty
                   ? "bg-light-surface text-light-on-surface shadow-sm"
                   : "text-light-on-surface-muted hover:text-light-on-surface"
               )}
             >
               <BookOpenCheck className="w-4 h-4" aria-hidden="true" />
               <span>Faculty</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={isAdmin}
+              onClick={() => setActiveRole("admin")}
+              className={cn(
+                "flex items-center justify-center gap-2 py-2 px-3 rounded font-label text-label-md transition-colors duration-state-change",
+                isAdmin
+                  ? "bg-light-surface text-light-on-surface shadow-sm"
+                  : "text-light-on-surface-muted hover:text-light-on-surface"
+              )}
+            >
+              <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+              <span>Admin</span>
             </button>
           </div>
 
@@ -186,7 +203,13 @@ export default function SignInPage() {
                 <input
                   type="email"
                   required
-                  placeholder={isStudent ? "ananya.verma@university.edu" : "elena.vance@cs.university.edu"}
+                  placeholder={
+                    isStudent
+                      ? "ananya.verma@university.edu"
+                      : isFaculty
+                        ? "elena.vance@cs.university.edu"
+                        : "admin@university.edu"
+                  }
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full pl-10 pr-3.5 py-2.5 rounded bg-light-surface border border-light-outline font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-subtle focus:outline-none focus:border-brand-indigo focus:ring-2 focus:ring-primary-border transition-colors duration-state-change"
@@ -195,7 +218,9 @@ export default function SignInPage() {
               <span className="font-body text-body-sm text-light-on-surface-subtle">
                 {isStudent
                   ? "Students sign in with their enrolled course email."
-                  : "Faculty members access assessment authoring and review queues."}
+                  : isFaculty
+                    ? "Faculty members access assessment authoring and review queues."
+                    : "Administrators manage institution accounts, invitations, analytics, and system status."}
               </span>
             </label>
 
@@ -241,7 +266,15 @@ export default function SignInPage() {
               disabled={submitting}
               className="mt-1 w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-2.5 rounded bg-light-primary text-light-on-primary font-label text-label-lg shadow-sm transition-colors duration-state-change ease-state-change hover:bg-brand-indigo focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-indigo focus-visible:ring-offset-2 disabled:opacity-60 disabled:pointer-events-none"
             >
-              <span>{submitting ? "Signing in..." : isStudent ? "Sign in as Student" : "Sign in as Faculty"}</span>
+              <span>
+                {submitting
+                  ? "Signing in..."
+                  : isStudent
+                    ? "Sign in as Student"
+                    : isFaculty
+                      ? "Sign in as Faculty"
+                      : "Sign in as Admin"}
+              </span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </button>
           </form>

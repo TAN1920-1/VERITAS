@@ -74,9 +74,11 @@ class ActivateAccountRequest(BaseModel):
 
 
 class InvitationCreateRequest(BaseModel):
-    university_id: str
-    role: Literal["faculty", "admin"]
+    university_id: Optional[str] = None
+    role: Literal["faculty", "admin"] = "faculty"
     email: Optional[str] = Field(default=None, max_length=200)
+    name: Optional[str] = Field(default=None, max_length=120)
+    department: Optional[str] = Field(default=None, max_length=120)
 
     @field_validator("email")
     @classmethod
@@ -84,17 +86,6 @@ class InvitationCreateRequest(BaseModel):
         if value is None or value == "":
             return None
         return _validate_email(value)
-
-
-class InvitationResponse(BaseModel):
-    token: str
-    role: str
-    university_id: str
-    university_name: Optional[str] = None
-    email: Optional[str] = None
-    expires_at: datetime
-    used: bool = False
-    created_at: datetime
 
 
 class ChangePasswordRequest(BaseModel):

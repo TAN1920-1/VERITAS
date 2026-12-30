@@ -15,7 +15,7 @@ from app.services.analytics_service import (
     compute_assessment_analytics,
     compute_student_performance,
 )
-from app.services.auth_service import ROLE_ADMIN, ROLE_FACULTY, ROLE_STUDENT
+from app.services.auth_service import ROLE_FACULTY, ROLE_STUDENT
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
@@ -31,7 +31,7 @@ async def my_performance(user: Dict[str, Any] = Depends(require_roles(ROLE_STUDE
 @router.get("/student/by-identifier", response_model=StudentPerformanceResponse)
 async def student_performance_by_identifier(
     student_identifier: str = Query(..., min_length=1),
-    _: Dict[str, Any] = Depends(require_roles(ROLE_FACULTY, ROLE_ADMIN)),
+    _: Dict[str, Any] = Depends(require_roles(ROLE_FACULTY)),
 ):
     """Performance snapshot for a given student, for faculty review/comparison."""
     db = get_database()
@@ -46,9 +46,9 @@ async def student_performance_by_identifier(
 @router.get("/assessment/{assessment_id}", response_model=AssessmentAnalyticsResponse)
 async def assessment_analytics(
     assessment_id: str,
-    _: Dict[str, Any] = Depends(require_roles(ROLE_FACULTY, ROLE_ADMIN)),
+    _: Dict[str, Any] = Depends(require_roles(ROLE_FACULTY)),
 ):
-    """Cohort analytics for a single assessment (faculty/admin only)."""
+    """Cohort analytics for a single assessment (faculty only)."""
     db = get_database()
     result = await compute_assessment_analytics(db, assessment_id=assessment_id)
     if result is None:
@@ -59,7 +59,7 @@ async def assessment_analytics(
 @router.get("/compare", response_model=List[StudentPerformanceResponse])
 async def compare_students(
     student_identifier: List[str] = Query(..., min_length=1),
-    _: Dict[str, Any] = Depends(require_roles(ROLE_FACULTY, ROLE_ADMIN)),
+    _: Dict[str, Any] = Depends(require_roles(ROLE_FACULTY)),
 ):
     """Compare several students in one request, each from their own real evidence.
 

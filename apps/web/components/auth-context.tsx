@@ -30,7 +30,9 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function homePathForRole(role: UserRole): string {
-  return role === "student" ? "/student" : "/faculty";
+  if (role === "admin") return "/admin";
+  if (role === "faculty") return "/faculty";
+  return "/student";
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {

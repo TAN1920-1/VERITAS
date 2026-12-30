@@ -13,6 +13,7 @@ from app.core.errors import (
     veritas_exception_handler,
 )
 from app.routers import (
+    admin,
     analytics,
     assessments,
     auth,
@@ -73,6 +74,7 @@ def create_app() -> FastAPI:
     app.include_router(evidence.router)
     app.include_router(analytics.router)
     app.include_router(students.router)
+    app.include_router(admin.router)
     app.include_router(intelligence.router)
     app.include_router(demo.router)
 
