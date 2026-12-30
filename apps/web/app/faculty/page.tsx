@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
   AlertCircle,
+  ArrowUpDown,
   CheckSquare,
   ChevronRight,
   Clock,
@@ -13,6 +14,7 @@ import {
   Layers,
   Plus,
   RefreshCw,
+  Search,
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
@@ -20,6 +22,9 @@ import { api } from "@/lib/api";
 import type { Assessment, Submission } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useAuth } from "@/components/auth-context";
+import { cn } from "@/lib/utils";
 
 const statusVariant = (status?: string | null) => {
   if (status === "approved") return "success" as const;
@@ -29,17 +34,31 @@ const statusVariant = (status?: string | null) => {
 };
 
 export default function FacultyDashboardPage() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
   const [assessments, setAssessments] = useState<Assessment[]>([]);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [loading, setLoading] = useState(true);
   const [seeding, setSeeding] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [subQuery, setSubQuery] = useState("");
+  const [subStatus, setSubStatus] = useState<"all" | "pending" | "reviewed" | "followup">("all");
+  const [subSort, setSubSort] = useState<"recent" | "student" | "status">("recent");
+  // Review scope: faculty default to their own queue (assessments they own plus
+  // unassigned ones); "all" shows the whole institution. Admins always see all.
+  const [scope, setScope] = useState<"mine" | "all">("mine");
+
+  const effectiveScope = isAdmin ? "all" : scope;
 
   const loadData = async () => {
     setLoading(true);
     setError(null);
     try {
-      const [a, s] = await Promise.all([api.listAssessments(), api.listSubmissions()]);
+      const scopeParam = effectiveScope === "all" ? ("all" as const) : undefined;
+      const [a, s] = await Promise.all([
+        api.listAssessments({ scope: scopeParam }),
+        api.listSubmissions({ scope: scopeParam }),
+      ]);
       setAssessments(a);
       setSubmissions(s);
     } catch (err) {
@@ -51,7 +70,9 @@ export default function FacultyDashboardPage() {
 
   useEffect(() => {
     loadData();
-  }, []);
+    // Reload whenever the reviewer changes scope.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [effectiveScope]);
 
   const handleSeedDemo = async () => {
     setSeeding(true);
@@ -83,6 +104,32 @@ export default function FacultyDashboardPage() {
   });
 
   const maxTotal = Math.max(1, ...chartRows.map((r) => r.total));
+
+  const visibleSubmissions = useMemo(() => {
+    const q = subQuery.trim().toLowerCase();
+    let rows = submissions.filter((s) => {
+      if (subStatus === "pending") {
+        if (s.evidence_status !== "pending" && s.evidence_status !== "not_generated") return false;
+      } else if (subStatus === "reviewed") {
+        if (s.evidence_status !== "approved" && s.evidence_status !== "overridden") return false;
+      } else if (subStatus === "followup") {
+        if (s.evidence_status !== "needs_followup") return false;
+      }
+      if (!q) return true;
+      return [s.student_identifier, s.original_filename, s.assessment_title]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
+    });
+    rows = [...rows].sort((a, b) => {
+      if (subSort === "student") return a.student_identifier.localeCompare(b.student_identifier);
+      if (subSort === "status")
+        return (a.evidence_status || "").localeCompare(b.evidence_status || "");
+      return new Date(b.submitted_at).getTime() - new Date(a.submitted_at).getTime();
+    });
+    return rows;
+  }, [submissions, subQuery, subStatus, subSort]);
 
   return (
     <div className="flex flex-col gap-gutter-xl">
@@ -283,17 +330,120 @@ export default function FacultyDashboardPage() {
 
       {/* Recent submissions table */}
       <section id="submissions" className="flex flex-col gap-gutter-md scroll-mt-24">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
           <h2 className="font-title text-title-lg text-light-on-surface">Recent student submissions</h2>
-          <span className="font-label text-label-md text-light-on-surface-subtle">
-            {submissions.length} total
-          </span>
+          <div className="flex items-center gap-gutter-md">
+            {!isAdmin && (
+              <div className="flex items-center gap-1" role="tablist" aria-label="Review scope">
+                {([
+                  { key: "mine", label: "My review queue" },
+                  { key: "all", label: "All assessments" },
+                ] as const).map((s) => (
+                  <button
+                    key={s.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={scope === s.key}
+                    onClick={() => setScope(s.key)}
+                    className={cn(
+                      "px-3 py-1.5 rounded-full font-label text-label-md border transition-colors duration-state-change",
+                      scope === s.key
+                        ? "bg-primary-tint border-light-primary text-light-primary"
+                        : "bg-light-surface border-light-outline-subtle text-light-on-surface-muted hover:text-light-on-surface"
+                    )}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            <span className="font-label text-label-md text-light-on-surface-subtle">
+              {visibleSubmissions.length} of {submissions.length}
+            </span>
+          </div>
+        </div>
+
+        <p className="font-body text-body-sm text-light-on-surface-subtle">
+          {isAdmin
+            ? "Institution-wide view: every assessment and submission is visible to administrators."
+            : scope === "mine"
+            ? "Showing assessments you own plus any unassigned (institution-wide) assessments. Submissions to another faculty member\u2019s assessment are outside your queue \u2014 switch to \u201cAll assessments\u201d to review them."
+            : "Institution-wide view: every assessment and submission across the university is visible."}
+        </p>
+
+        <div className="flex flex-col sm:flex-row sm:items-center gap-gutter-md">
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-light-on-surface-subtle" />
+            <Input
+              className="pl-8"
+              placeholder="Search student, file or assessment…"
+              value={subQuery}
+              onChange={(e) => setSubQuery(e.target.value)}
+              aria-label="Search submissions"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Filter submissions by status">
+            {([
+              { key: "all", label: "All" },
+              { key: "pending", label: "Pending" },
+              { key: "reviewed", label: "Reviewed" },
+              { key: "followup", label: "Needs follow-up" },
+            ] as const).map((f) => (
+              <button
+                key={f.key}
+                type="button"
+                role="tab"
+                aria-selected={subStatus === f.key}
+                onClick={() => setSubStatus(f.key)}
+                className={cn(
+                  "px-3 py-1.5 rounded-full font-label text-label-md border transition-colors duration-state-change",
+                  subStatus === f.key
+                    ? "bg-primary-tint border-light-primary text-light-primary"
+                    : "bg-light-surface border-light-outline-subtle text-light-on-surface-muted hover:text-light-on-surface"
+                )}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+          <label className="flex items-center gap-2 shrink-0">
+            <ArrowUpDown className="w-3.5 h-3.5 text-light-on-surface-subtle" aria-hidden="true" />
+            <span className="sr-only">Sort submissions</span>
+            <select
+              value={subSort}
+              onChange={(e) => setSubSort(e.target.value as typeof subSort)}
+              className="rounded border border-light-outline-subtle bg-light-surface px-2 py-1.5 font-body text-body-sm text-light-on-surface focus:outline-none focus:border-brand-indigo"
+            >
+              <option value="recent">Newest first</option>
+              <option value="student">Student A–Z</option>
+              <option value="status">Status</option>
+            </select>
+          </label>
         </div>
 
         <div className="bg-light-surface border border-light-outline-subtle rounded-md overflow-hidden shadow-sm">
           {submissions.length === 0 ? (
             <div className="text-center py-10 font-body text-body-sm text-light-on-surface-muted">
-              No submissions yet. Click &ldquo;Seed Demo (A/B/C)&rdquo; above or submit via the Student view.
+              {!isAdmin && scope === "mine" ? (
+                <>
+                  No submissions are in your review queue yet.
+                  <br />
+                  Submissions appear here when students submit to assessments you own or to
+                  unassigned assessments. If a submission was made to another faculty member&rsquo;s
+                  assessment it is outside your scope &mdash; switch to{" "}
+                  <span className="font-medium text-light-on-surface">All assessments</span> to
+                  review it.
+                </>
+              ) : (
+                <>
+                  No submissions yet. Click &ldquo;Seed Demo (A/B/C)&rdquo; above or submit via the
+                  Student view.
+                </>
+              )}
+            </div>
+          ) : visibleSubmissions.length === 0 ? (
+            <div className="text-center py-10 font-body text-body-sm text-light-on-surface-muted">
+              No submissions match the current filters.
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -310,7 +460,7 @@ export default function FacultyDashboardPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-light-outline-subtle">
-                  {submissions.map((s) => (
+                  {visibleSubmissions.map((s) => (
                     <tr key={s.id} className="hover:bg-light-surface-subtle/50 transition-colors duration-state-change">
                       <td className="px-gutter-lg py-3.5">
                         <span className="font-body text-body-md font-medium text-light-on-surface">

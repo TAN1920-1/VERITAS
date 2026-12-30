@@ -13,6 +13,105 @@ from app.services.prompt_loader import load_prompt_template, render_prompt
 _STATUS_MARK_FACTOR = {"Supported": 1.0, "Partial": 0.6, "Needs review": 0.2}
 
 
+def explain_provisional_mark(
+    rubric_results: List[Dict[str, Any]],
+    weight_by_name: Dict[str, float],
+    violation_count: int,
+) -> Dict[str, Any]:
+    """Full, reproducible breakdown of the provisional mark.
+
+    Returns per-criterion contributions (weight × status factor, normalised to a
+    0–100 scale), the weighted base mark, the proctoring penalty and the final
+    floored mark. ``final_mark`` always equals :func:`compute_provisional_mark`
+    for the same inputs so the explanation can never drift from the number shown.
+
+    Criteria flagged ``counts_toward_mark=False`` (no evaluable evidence, e.g. no
+    practical task was generated) are listed but excluded from both the numerator
+    and the denominator, so a student is never penalised for a missing artifact.
+    """
+    counted = [r for r in rubric_results if r.get("counts_toward_mark", True)]
+    excluded = [
+        r.get("criterion_name", "Criterion")
+        for r in rubric_results
+        if not r.get("counts_toward_mark", True)
+    ]
+    count = len(counted)
+    default_weight = (100.0 / count) if count else 0.0
+
+    # Every rubric criterion is listed so the breakdown mirrors exactly what the
+    # faculty review shows. Excluded criteria are flagged and contribute 0, and
+    # their weight is left out of the normalising denominator, so a missing
+    # artifact never silently drags the mark down.
+    entries: List[Dict[str, Any]] = []
+    total_weight = 0.0
+    for r in rubric_results:
+        name = r.get("criterion_name", "Criterion")
+        counts = bool(r.get("counts_toward_mark", True))
+        weight = weight_by_name.get(name) or default_weight
+        if weight <= 0:
+            weight = default_weight
+        status = r.get("status", "Needs review")
+        factor = _STATUS_MARK_FACTOR.get(status, 0.2) if counts else 0.0
+        if counts:
+            total_weight += weight
+        entries.append(
+            {
+                "criterion_name": name,
+                "status": status,
+                "weight": weight,
+                "status_factor": factor,
+                "counts_toward_mark": counts,
+            }
+        )
+
+    if total_weight > 0:
+        weighted = sum(e["weight"] * e["status_factor"] for e in entries)
+        base = (weighted / total_weight) * 100.0
+    else:
+        base = 0.0
+
+    criteria: List[Dict[str, Any]] = []
+    for e in entries:
+        contribution = (
+            (e["weight"] * e["status_factor"] / total_weight) * 100.0
+            if total_weight
+            else 0.0
+        )
+        criteria.append(
+            {
+                "criterion_name": e["criterion_name"],
+                "status": e["status"],
+                "weight": round(e["weight"], 1),
+                "status_factor": e["status_factor"],
+                "contribution": round(contribution, 1),
+                "counts_toward_mark": e["counts_toward_mark"],
+            }
+        )
+
+    penalty = PROCTORING_MARK_PENALTY * max(0, violation_count)
+    final = round(max(0.0, base - penalty), 1)
+    note = (
+        "Status factors: Supported=1.0, Partial=0.6, Needs review=0.2. "
+        "Provisional only — faculty confirmation is required before this mark is final."
+    )
+    if excluded:
+        note += (
+            " Excluded from this mark (no evaluable evidence, e.g. no practical task): "
+            + ", ".join(excluded)
+            + "."
+        )
+    return {
+        "formula": "mark = 100 × Σ(weight × status_factor) / Σ(weight) − 5 × violations",
+        "criteria": criteria,
+        "base_mark": round(base, 1),
+        "total_weight": round(total_weight, 1),
+        "proctoring_penalty": penalty,
+        "final_mark": final,
+        "excluded_criteria": excluded,
+        "note": note,
+    }
+
+
 def compute_provisional_mark(
     rubric_results: List[Dict[str, Any]],
     weight_by_name: Dict[str, float],
@@ -26,24 +125,9 @@ def compute_provisional_mark(
     every recorded proctoring violation deducts ``PROCTORING_MARK_PENALTY`` marks.
     The result is floored at zero. Faculty confirmation is always required.
     """
-    count = len(rubric_results)
-    if count == 0:
-        base = 0.0
-    else:
-        default_weight = 100.0 / count
-        weighted = 0.0
-        total_weight = 0.0
-        for r in rubric_results:
-            weight = weight_by_name.get(r.get("criterion_name")) or default_weight
-            if weight <= 0:
-                weight = default_weight
-            factor = _STATUS_MARK_FACTOR.get(r.get("status", "Needs review"), 0.2)
-            weighted += weight * factor
-            total_weight += weight
-        base = (weighted / total_weight) * 100.0 if total_weight else 0.0
-
-    penalty = PROCTORING_MARK_PENALTY * max(0, violation_count)
-    return round(max(0.0, base - penalty), 1)
+    return explain_provisional_mark(rubric_results, weight_by_name, violation_count)[
+        "final_mark"
+    ]
 
 
 class GeneratedCriterionEvidence(BaseModel):
@@ -132,6 +216,11 @@ def _baseline_evidence(
     run_usable = bool(latest_run) and run_status != "infrastructure_error"
     passed = bool(task_validated and run_usable and latest_run.get("passed"))
     verified_failure = bool(task_validated and run_usable and not latest_run.get("passed"))
+
+    # The practical criterion only counts toward the mark when it could actually be
+    # evaluated. A missing task (generation never finished) or an infrastructure
+    # failure is a system condition, not a student failure, so it is excluded.
+    practical_evaluable = practical_task is not None and run_status != "infrastructure_error"
 
     results: List[Dict[str, Any]] = []
     for crit in rubric_criteria:
@@ -321,6 +410,7 @@ def _baseline_evidence(
                 else "Rule-based suggestion — confirm during faculty review.",
                 "evaluation_source": "rule_based",
                 "confidence": round(min(1.0, confidence), 2),
+                "counts_toward_mark": (kind != "practical") or practical_evaluable,
             }
         )
 
@@ -428,10 +518,23 @@ async def generate_evidence_report(
     if enhanced is not None:
         source = enhanced.pop("_source", "live")
         llm_source = "demo_cache" if source == "demo_cache" else "llm_enhanced"
+        # The deterministic layer owns the two facts an enhancement must not
+        # contradict: whether a criterion counts toward the mark (so a missing
+        # artifact never re-introduces a penalty) and the status of the practical
+        # criterion, which reflects a real sandbox run rather than prose.
+        baseline_by_name = {
+            r.get("criterion_name"): r for r in baseline["rubric_results"]
+        }
         results = []
         for r in enhanced.get("rubric_results", []):
             r.setdefault("confidence", 0.7)
             r["evaluation_source"] = llm_source
+            base = baseline_by_name.get(r.get("criterion_name"))
+            r["counts_toward_mark"] = (
+                base.get("counts_toward_mark", True) if base else True
+            )
+            if base is not None and _classify_criterion(r.get("criterion_name", "")) == "practical":
+                r["status"] = base["status"]
             results.append(r)
         return {
             "overall_summary": enhanced.get("overall_summary", baseline["overall_summary"]),

@@ -59,6 +59,10 @@ class Settings(BaseSettings):
     ADMIN_NAME: str = "University Administrator"
     FACULTY_INVITE_TOKEN: str = "faculty-activation-demo-token"
 
+    # Demo fixture seeding (POST /demo/seed). Disable in real deployments so the
+    # curated A/B/C sample data cannot be injected into a production database.
+    DEMO_SEED_ENABLED: bool = True
+
     # LLM (optional enhancement only — VERITAS works fully without any provider)
     LLM_PROVIDER: str = "openai"  # "openai" | "gemini" | "ollama"
     LLM_API_KEY: str = ""

@@ -100,6 +100,24 @@ def _norm(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
 
 
+# Matches "line 12", "lines 8–11", "lines 8-11" and "lines 8 to 11".
+_LINE_REF_RE = re.compile(
+    r"\blines?\s+(\d+)(?:\s*(?:[-\u2013\u2014]|to)\s*(\d+))?", re.IGNORECASE
+)
+
+
+def _out_of_bounds_line_refs(text: str, total_lines: int) -> List[int]:
+    """Return any line numbers cited in `text` that fall outside the source."""
+    bad: List[int] = []
+    for match in _LINE_REF_RE.finditer(text or ""):
+        start = int(match.group(1))
+        end = int(match.group(2)) if match.group(2) else start
+        for value in (start, end):
+            if value < 1 or value > max(total_lines, 1):
+                bad.append(value)
+    return bad
+
+
 def _tokens(text: str) -> set:
     return {t for t in _norm(text).split() if len(t) > 2}
 
@@ -396,26 +414,30 @@ def _gen_debugging(ast, total, cfg) -> List[_Candidate]:
 
 
 def _gen_modification(ast, total, cfg) -> List[_Candidate]:
+    requirement = (cfg.get("requirement") or "").strip()
+    if not requirement:
+        # Never ask about an unspecified requirement (QA finding): a code
+        # modification prompt must state the concrete target it refers to.
+        return []
     fn = _primary_function(ast)
     p = _fn_pointer(fn, total) if fn else _span(ast, total)
-    has_requirement = bool((cfg.get("requirement") or "").strip())
     if fn:
         subject = f"`{fn['name']}` (lines {p['start_line']}–{p['end_line']})"
     else:
         subject = "this code"
-    tail = (
-        " Consider the assessment requirements you were given."
-        if has_requirement
-        else " For example, to also return supporting information alongside the current result."
-    )
+    # Quote the actual requirement so the prompt is self-contained.
+    quoted = re.sub(r"\s+", " ", requirement)[:280].strip()
     return [
         _Candidate(
             category=CAT_MODIFICATION,
-            text=f"How would you modify {subject} to satisfy a new requirement?{tail}",
+            text=(
+                f"The assessment states this requirement: \"{quoted}\". "
+                f"How would you modify {subject} to satisfy it, and why does your change work?"
+            ),
             pointer=p,
             concept="Code modification",
             difficulty="advanced",
-            evaluation_focus="Describes a concrete, minimal change and why it works.",
+            evaluation_focus="Describes a concrete, minimal change tied to the stated requirement.",
             priority=60,
             anchor="modify",
         )
@@ -664,6 +686,12 @@ def validate_generated_questions(
             issues.append(f"Question {idx} references identifier '{ident}' that does not appear in the code.")
         if any(_similar(text, prev) for prev in seen_texts):
             issues.append(f"Question {idx} is a near-duplicate of an earlier question.")
+        # Any line number cited in the prose must exist in the submitted source.
+        for bad_line in _out_of_bounds_line_refs(text, total_lines):
+            issues.append(
+                f"Question {idx} cites line {bad_line} which is outside the code "
+                f"(1-{total_lines})."
+            )
         seen_texts.append(text)
 
     return issues

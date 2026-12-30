@@ -28,7 +28,7 @@ class AssessmentCreate(BaseModel):
     programming_language: Literal["python"] = "python"
     requirements: str = Field(default="", max_length=3000)
     rubric_criteria: List[RubricCriterion] = Field(..., min_length=3, max_length=5)
-    status: Literal["draft", "published"] = "published"
+    status: Literal["draft", "published", "archived"] = "published"
     deadline: Optional[datetime] = None
 
     @model_validator(mode="after")
@@ -42,7 +42,7 @@ class AssessmentUpdate(BaseModel):
     description: Optional[str] = Field(default=None, min_length=10, max_length=3000)
     requirements: Optional[str] = Field(default=None, max_length=3000)
     rubric_criteria: Optional[List[RubricCriterion]] = Field(default=None, min_length=3, max_length=5)
-    status: Optional[Literal["draft", "published"]] = None
+    status: Optional[Literal["draft", "published", "archived"]] = None
     deadline: Optional[datetime] = None
 
     @model_validator(mode="after")
@@ -63,3 +63,7 @@ class AssessmentResponse(BaseModel):
     deadline: Optional[datetime] = None
     status: str
     submission_count: Optional[int] = 0
+    # Ownership, surfaced so reviewers can tell which queue an assessment
+    # belongs to (their own vs unassigned/institution-wide).
+    created_by: Optional[str] = None
+    created_by_name: Optional[str] = None

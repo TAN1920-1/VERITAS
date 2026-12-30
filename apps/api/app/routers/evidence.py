@@ -14,16 +14,34 @@ from app.schemas.evidence import (
     EvidenceReportResponse,
     EvidenceReviewRequest,
     FacultyDecision,
+    MarkBreakdown,
     ProctoringEvent,
 )
 from app.services.auth_service import ROLE_ADMIN, ROLE_FACULTY, ROLE_STUDENT
-from app.services.evidence_service import compute_provisional_mark, generate_evidence_report
+from app.services.evidence_service import (
+    compute_provisional_mark,
+    explain_provisional_mark,
+    generate_evidence_report,
+)
 from app.utils.access import ensure_submission_access
 from app.utils.oid import parse_object_id, serialize_doc
 
 router = APIRouter(prefix="/evidence", tags=["evidence"])
 
 ANY_ROLE = (ROLE_STUDENT, ROLE_FACULTY, ROLE_ADMIN)
+
+
+def _clean_feedback(items: list[str]) -> list[str]:
+    """Trim, drop blanks, cap length and count so feedback stays tidy."""
+    cleaned: list[str] = []
+    for raw in items:
+        text = (raw or "").strip()
+        if not text:
+            continue
+        cleaned.append(text[:500])
+        if len(cleaned) >= 10:
+            break
+    return cleaned
 
 
 async def _enrich_evidence(db, ev_doc: dict, sub: dict) -> EvidenceReportResponse:
@@ -54,6 +72,9 @@ async def _enrich_evidence(db, ev_doc: dict, sub: dict) -> EvidenceReportRespons
     provisional_mark = compute_provisional_mark(
         rubric_results, weight_by_name, violation_count
     )
+    mark_breakdown = MarkBreakdown(
+        **explain_provisional_mark(rubric_results, weight_by_name, violation_count)
+    )
 
     return EvidenceReportResponse(
         id=s["id"],
@@ -71,6 +92,7 @@ async def _enrich_evidence(db, ev_doc: dict, sub: dict) -> EvidenceReportRespons
         proctoring_events=proctoring_events,
         provisional_mark=provisional_mark,
         proctoring_penalty=PROCTORING_MARK_PENALTY * max(0, violation_count),
+        mark_breakdown=mark_breakdown,
         created_at=s["created_at"],
         updated_at=s["updated_at"],
     )
@@ -108,6 +130,8 @@ async def _generate_and_store(db, submission_id: str, sub: dict) -> dict:
         "faculty_decision": {
             "overall_decision": "pending",
             "reviewer_note": "",
+            "strengths": [],
+            "improvements": [],
             "reviewed_at": None,
         },
         "llm_source": llm_source,
@@ -164,6 +188,7 @@ async def review_evidence(
     sub = await db.submissions.find_one({"_id": sub_oid})
     if not sub:
         raise VeritasError("Submission not found.", status_code=404, code="NOT_FOUND")
+    ensure_submission_access(user, sub)
 
     ev = await db.evidence.find_one({"submission_id": submission_id})
     if not ev:
@@ -180,7 +205,9 @@ async def review_evidence(
     now = datetime.now(timezone.utc)
     faculty_decision = {
         "overall_decision": payload.overall_decision,
-        "reviewer_note": payload.reviewer_note,
+        "reviewer_note": payload.reviewer_note.strip(),
+        "strengths": _clean_feedback(payload.strengths),
+        "improvements": _clean_feedback(payload.improvements),
         "reviewed_at": now,
     }
 

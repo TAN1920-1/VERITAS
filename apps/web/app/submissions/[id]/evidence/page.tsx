@@ -49,6 +49,14 @@ function friendlyError(err: unknown, fallback: string): string {
   return fallback;
 }
 
+/** Splits a multi-line textarea into trimmed, non-empty feedback items. */
+function splitLines(value: string): string[] {
+  return value
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
 export default function EvidenceReportPage() {
   const params = useParams<{ id: string }>();
   const submissionId = params.id;
@@ -56,6 +64,8 @@ export default function EvidenceReportPage() {
 
   const [report, setReport] = useState<EvidenceReport | null>(null);
   const [reviewerNote, setReviewerNote] = useState("");
+  const [strengthsText, setStrengthsText] = useState("");
+  const [improvementsText, setImprovementsText] = useState("");
   const [overrides, setOverrides] = useState<
     Record<string, { status: CriterionStatus; reason: string; enabled: boolean }>
   >({});
@@ -70,6 +80,8 @@ export default function EvidenceReportPage() {
       const ev = await api.getEvidence(submissionId);
       setReport(ev);
       setReviewerNote(ev.faculty_decision.reviewer_note || "");
+      setStrengthsText((ev.faculty_decision.strengths || []).join("\n"));
+      setImprovementsText((ev.faculty_decision.improvements || []).join("\n"));
       const initOverrides: Record<
         string,
         { status: CriterionStatus; reason: string; enabled: boolean }
@@ -124,9 +136,13 @@ export default function EvidenceReportPage() {
       const updated = await api.reviewEvidence(submissionId, {
         overall_decision: decision,
         reviewer_note: reviewerNote,
+        strengths: splitLines(strengthsText),
+        improvements: splitLines(improvementsText),
         criterion_overrides: criterionOverrides,
       });
       setReport(updated);
+      setStrengthsText((updated.faculty_decision.strengths || []).join("\n"));
+      setImprovementsText((updated.faculty_decision.improvements || []).join("\n"));
     } catch (err) {
       setError(friendlyError(err, "Failed to save the faculty review."));
     } finally {
@@ -219,6 +235,58 @@ export default function EvidenceReportPage() {
             </CardContent>
           </Card>
 
+          {/* Faculty feedback — structured, student-facing strengths & improvements */}
+          {(report.faculty_decision.strengths?.length ||
+            report.faculty_decision.improvements?.length ||
+            report.faculty_decision.reviewer_note) && (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle>Faculty Feedback</CardTitle>
+                <CardDescription>
+                  Structured comments recorded by your reviewer.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="grid grid-cols-1 gap-4 font-body text-body-sm md:grid-cols-2">
+                <div className="space-y-1">
+                  <div className="font-label text-label-md text-light-tertiary">Strengths</div>
+                  {report.faculty_decision.strengths?.length ? (
+                    <ul className="list-inside list-disc space-y-1 text-light-on-surface-muted">
+                      {report.faculty_decision.strengths.map((s, i) => (
+                        <li key={i}>{s}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-light-on-surface-subtle">None recorded.</p>
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <div className="font-label text-label-md text-light-warning">
+                    Areas to Improve
+                  </div>
+                  {report.faculty_decision.improvements?.length ? (
+                    <ul className="list-inside list-disc space-y-1 text-light-on-surface-muted">
+                      {report.faculty_decision.improvements.map((s, i) => (
+                        <li key={i}>{s}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-light-on-surface-subtle">None recorded.</p>
+                  )}
+                </div>
+                {report.faculty_decision.reviewer_note && (
+                  <div className="space-y-1 md:col-span-2">
+                    <div className="font-label text-label-md text-light-on-surface-muted">
+                      Reviewer Note
+                    </div>
+                    <p className="text-light-on-surface-muted">
+                      {report.faculty_decision.reviewer_note}
+                    </p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
           {/* Provisional mark: rubric-derived, reduced by the proctoring penalty */}
           {typeof report.provisional_mark === "number" && (
             <Card
@@ -254,6 +322,100 @@ export default function EvidenceReportPage() {
                     {report.proctoring_violation_count} proctoring violation
                     {report.proctoring_violation_count === 1 ? "" : "s"}.
                   </p>
+                )}
+
+                {report.mark_breakdown && (
+                  <div className="space-y-2 border-t border-light-outline-subtle pt-3">
+                    <div className="font-label text-label-md text-light-on-surface-muted">
+                      How this mark is calculated
+                    </div>
+                    <p className="font-mono text-mono-sm text-light-on-surface-subtle">
+                      {report.mark_breakdown.formula}
+                    </p>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="border-b border-light-outline-subtle">
+                            <th scope="col" className="py-1.5 pr-3 font-label text-label-sm text-light-on-surface-muted">
+                              Criterion
+                            </th>
+                            <th scope="col" className="py-1.5 pr-3 font-label text-label-sm text-light-on-surface-muted">
+                              Status
+                            </th>
+                            <th scope="col" className="py-1.5 pr-3 font-label text-label-sm text-light-on-surface-muted text-right">
+                              Weight
+                            </th>
+                            <th scope="col" className="py-1.5 pr-3 font-label text-label-sm text-light-on-surface-muted text-right">
+                              Factor
+                            </th>
+                            <th scope="col" className="py-1.5 font-label text-label-sm text-light-on-surface-muted text-right">
+                              Contribution
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-light-outline-subtle">
+                          {report.mark_breakdown.criteria.map((c) => {
+                            const excluded = c.counts_toward_mark === false;
+                            return (
+                              <tr key={c.criterion_name}>
+                                <td className="py-1.5 pr-3 font-body text-body-sm text-light-on-surface">
+                                  {c.criterion_name}
+                                  {excluded && (
+                                    <span className="ml-1 font-label text-label-sm text-light-on-surface-muted">
+                                      (excluded)
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="py-1.5 pr-3 font-body text-body-sm text-light-on-surface-muted">
+                                  {c.status}
+                                </td>
+                                <td className="py-1.5 pr-3 font-mono text-mono-sm text-light-on-surface-muted tabular-nums text-right">
+                                  {c.weight}
+                                </td>
+                                <td className="py-1.5 pr-3 font-mono text-mono-sm text-light-on-surface-muted tabular-nums text-right">
+                                  {excluded ? "\u2014" : c.status_factor}
+                                </td>
+                                <td className="py-1.5 font-mono text-mono-sm text-light-on-surface tabular-nums text-right">
+                                  {excluded ? "\u2014" : c.contribution}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                        <tfoot>
+                          <tr className="border-t border-light-outline-subtle">
+                            <td colSpan={4} className="py-1.5 pr-3 font-body text-body-sm text-light-on-surface-muted text-right">
+                              Weighted base
+                            </td>
+                            <td className="py-1.5 font-mono text-mono-sm text-light-on-surface tabular-nums text-right">
+                              {report.mark_breakdown.base_mark}
+                            </td>
+                          </tr>
+                          {report.mark_breakdown.proctoring_penalty > 0 && (
+                            <tr>
+                              <td colSpan={4} className="py-1.5 pr-3 font-body text-body-sm text-light-warning text-right">
+                                Proctoring penalty
+                              </td>
+                              <td className="py-1.5 font-mono text-mono-sm text-light-warning tabular-nums text-right">
+                                &minus;{report.mark_breakdown.proctoring_penalty}
+                              </td>
+                            </tr>
+                          )}
+                          <tr>
+                            <td colSpan={4} className="py-1.5 pr-3 font-label text-label-md text-light-on-surface text-right">
+                              Final provisional mark
+                            </td>
+                            <td className="py-1.5 font-mono text-mono-sm text-light-on-surface tabular-nums text-right font-semibold">
+                              {report.mark_breakdown.final_mark}
+                            </td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                    <p className="font-body text-body-sm text-light-on-surface-subtle">
+                      {report.mark_breakdown.note}
+                    </p>
+                  </div>
                 )}
               </CardContent>
             </Card>
@@ -437,6 +599,28 @@ export default function EvidenceReportPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <label className="font-label text-label-md text-light-on-surface-muted">
+                      Strengths (one per line)
+                    </label>
+                    <Textarea
+                      value={strengthsText}
+                      onChange={(e) => setStrengthsText(e.target.value)}
+                      placeholder={"Clear control-flow reasoning\nCorrect handling of edge cases"}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="font-label text-label-md text-light-on-surface-muted">
+                      Areas to Improve (one per line)
+                    </label>
+                    <Textarea
+                      value={improvementsText}
+                      onChange={(e) => setImprovementsText(e.target.value)}
+                      placeholder={"Explain the time complexity\nGuard against None inputs"}
+                    />
+                  </div>
+                </div>
                 <div className="space-y-1.5">
                   <label className="font-label text-label-md text-light-on-surface-muted">
                     Reviewer Note

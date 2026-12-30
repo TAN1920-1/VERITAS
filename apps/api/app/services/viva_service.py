@@ -1,4 +1,5 @@
 import json
+import re
 from typing import Any, Dict, List, Literal, Optional, Tuple
 
 from pydantic import BaseModel, Field, ValidationError
@@ -114,6 +115,68 @@ def _normalize_enhanced(questions: List[GeneratedQuestion]) -> List[Dict[str, An
         )
         normalized.append(data)
     return normalized
+
+
+_BACKTICK_RE = re.compile(r"`([A-Za-z_][A-Za-z0-9_]*)`")
+_LINE_REF_RE = re.compile(
+    r"\blines?\s+(\d+)(?:\s*(?:[-\u2013\u2014]|to)\s*(\d+))?", re.IGNORECASE
+)
+
+
+def _known_symbols(ast_summary: Dict[str, Any]) -> set:
+    functions = {str(f.get("name", "")) for f in (ast_summary or {}).get("functions", [])}
+    classes = {str(c.get("name", "")) for c in (ast_summary or {}).get("classes", [])}
+    return {s.lower() for s in (functions | classes) if s}
+
+
+def _question_symbols(question: Dict[str, Any], ast_summary: Dict[str, Any]) -> set:
+    """Symbols the current question is legitimately about (its subject + span)."""
+    symbols: set = set()
+    pointer = question.get("source_pointer") or {}
+    if pointer.get("function_name"):
+        symbols.add(str(pointer["function_name"]).lower())
+    start = int(pointer.get("start_line", 0) or 0)
+    end = int(pointer.get("end_line", 0) or 0)
+    if start and end:
+        for f in (ast_summary or {}).get("functions", []):
+            if start <= int(f.get("start_line", 0)) <= end:
+                symbols.add(str(f.get("name", "")).lower())
+    symbols.discard("")
+    return symbols
+
+
+def _text_is_grounded(
+    text: str,
+    question: Dict[str, Any],
+    ast_summary: Dict[str, Any],
+    source_code: str,
+    total_lines: int,
+) -> bool:
+    """Whether examiner text only refers to symbols/lines belonging to this question.
+
+    Rejects feedback that names a different function than the one being asked
+    about (the QA "note refers to `__init__` after a `pop` question" bug) or that
+    cites lines/identifiers which do not exist in the submitted code.
+    """
+    if not text:
+        return True
+    allowed = _question_symbols(question, ast_summary)
+    known = _known_symbols(ast_summary)
+
+    for match in _LINE_REF_RE.finditer(text):
+        for value in (int(match.group(1)), int(match.group(2) or match.group(1))):
+            if value < 1 or value > max(total_lines, 1):
+                return False
+
+    for symbol in {m.lower() for m in _BACKTICK_RE.findall(text)}:
+        if symbol in allowed:
+            continue
+        if symbol in known:
+            # A genuinely different function/class from the one being asked about.
+            return False
+        if not re.search(rf"\b{re.escape(symbol)}\b", source_code):
+            return False  # hallucinated identifier
+    return True
 
 
 async def _try_enhance_questions(
@@ -257,17 +320,29 @@ async def evaluate_viva_answer(
     )
     if enhanced is not None:
         source = enhanced.pop("_source", "live")
+        total_lines = max(len(source_code.splitlines()), 1)
+        # Only adopt enhanced feedback that is grounded in the *current* question;
+        # a note/follow-up that names a different symbol or cites missing lines is
+        # discarded so the deterministic, code-grounded text is kept instead.
+        candidate_note = (enhanced.get("assessment_note") or "").strip()
+        candidate_followup = (enhanced.get("followup_question") or "").strip()
+        note_grounded = _text_is_grounded(
+            candidate_note, question, ast_summary or {}, source_code, total_lines
+        )
+        followup_grounded = _text_is_grounded(
+            candidate_followup, question, ast_summary or {}, source_code, total_lines
+        )
         llm_evidence = {
             "demonstrates_understanding": bool(enhanced.get("demonstrates_understanding", False)),
-            "assessment_note": enhanced.get("assessment_note", ""),
+            "assessment_note": candidate_note,
         }
         # Union of signals: any weakness detected by either layer still triggers a follow-up.
         if not enhanced.get("demonstrates_understanding", False):
             weak = True
-        if enhanced.get("assessment_note"):
-            note = enhanced["assessment_note"]
-        if enhanced.get("followup_question"):
-            followup = enhanced["followup_question"]
+        if note_grounded and candidate_note:
+            note = candidate_note
+        if followup_grounded and candidate_followup:
+            followup = candidate_followup
 
     if not weak:
         followup = None

@@ -8,6 +8,7 @@ from app.core.database import get_database
 from app.core.deps import require_roles
 from app.core.errors import VeritasError
 from app.schemas.analysis import AnalysisResponse, ASTSummary
+from app.schemas.intelligence import SubmissionTimeline, TimelineEvent
 from app.schemas.submission import (
     ProctoringEventInput,
     ProctoringStatusResponse,
@@ -15,6 +16,7 @@ from app.schemas.submission import (
 )
 from app.services.analysis_service import run_submission_analysis
 from app.services.auth_service import ROLE_ADMIN, ROLE_FACULTY, ROLE_STUDENT
+from app.services.intelligence_service import build_evidence_timeline
 from app.utils.access import ensure_submission_access, is_privileged
 from app.utils.oid import parse_object_id, serialize_doc
 
@@ -27,45 +29,89 @@ def _proctoring_count(doc: dict) -> int:
     return int(doc.get("proctoring_violation_count", 0) or 0)
 
 
-async def _enrich_submission(db, doc: dict) -> SubmissionResponse:
-    s = serialize_doc(doc)
-    sub_id = s["id"]
+async def _enrich_submissions(db, docs: List[dict]) -> List[SubmissionResponse]:
+    """Serialize a batch of submissions with a bounded number of DB round-trips.
 
-    if s.get("assessment_id"):
-        try:
-            a_doc = await db.assessments.find_one({"_id": parse_object_id(s["assessment_id"])})
-            if a_doc:
-                s["assessment_title"] = a_doc.get("title")
-        except Exception:
-            pass
+    Viva sessions, practical tasks, latest runs, evidence and assessment titles
+    are fetched in bulk via ``$in`` queries instead of one query per submission,
+    which keeps the faculty queue responsive as submissions accumulate.
+    """
+    if not docs:
+        return []
 
-    viva = await db.viva_sessions.find_one({"submission_id": sub_id})
-    s["viva_status"] = viva.get("session_status") if viva else "not_started"
+    ids = [str(d["_id"]) for d in docs]
 
-    task = await db.practical_tasks.find_one({"submission_id": sub_id})
-    if task:
-        latest_run = await db.runs.find_one(
-            {"practical_task_id": str(task["_id"])}, sort=[("created_at", -1)]
-        )
-        if latest_run:
-            s["practical_status"] = "passed" if latest_run.get("passed") else "attempted"
+    assessment_ids = sorted({str(d["assessment_id"]) for d in docs if d.get("assessment_id")})
+    titles: Dict[str, str] = {}
+    if assessment_ids:
+        oids = []
+        for aid in assessment_ids:
+            try:
+                oids.append(parse_object_id(aid))
+            except Exception:
+                continue
+        if oids:
+            async for a_doc in db.assessments.find({"_id": {"$in": oids}}, {"title": 1}):
+                titles[str(a_doc["_id"])] = a_doc.get("title")
+
+    viva_by_sub: Dict[str, dict] = {}
+    async for v in db.viva_sessions.find({"submission_id": {"$in": ids}}):
+        viva_by_sub[v["submission_id"]] = v
+
+    task_by_sub: Dict[str, dict] = {}
+    async for t in db.practical_tasks.find({"submission_id": {"$in": ids}}):
+        task_by_sub[t["submission_id"]] = t
+
+    latest_run_by_task: Dict[str, dict] = {}
+    task_ids = [str(t["_id"]) for t in task_by_sub.values()]
+    if task_ids:
+        async for run in db.runs.find({"practical_task_id": {"$in": task_ids}}).sort(
+            "created_at", -1
+        ):
+            latest_run_by_task.setdefault(run.get("practical_task_id"), run)
+
+    evidence_by_sub: Dict[str, dict] = {}
+    async for e in db.evidence.find({"submission_id": {"$in": ids}}):
+        evidence_by_sub[e["submission_id"]] = e
+
+    results: List[SubmissionResponse] = []
+    for doc in docs:
+        s = serialize_doc(doc)
+        sub_id = s["id"]
+
+        if s.get("assessment_id"):
+            s["assessment_title"] = titles.get(str(s["assessment_id"]))
+
+        viva = viva_by_sub.get(sub_id)
+        s["viva_status"] = viva.get("session_status") if viva else "not_started"
+
+        task = task_by_sub.get(sub_id)
+        if task:
+            latest_run = latest_run_by_task.get(str(task["_id"]))
+            if latest_run:
+                s["practical_status"] = "passed" if latest_run.get("passed") else "attempted"
+            else:
+                s["practical_status"] = "generated"
         else:
-            s["practical_status"] = "generated"
-    else:
-        s["practical_status"] = "not_started"
+            s["practical_status"] = "not_started"
 
-    ev = await db.evidence.find_one({"submission_id": sub_id})
-    if ev:
-        s["evidence_status"] = ev.get("faculty_decision", {}).get("overall_decision", "pending")
-    else:
-        s["evidence_status"] = "not_generated"
+        ev = evidence_by_sub.get(sub_id)
+        if ev:
+            s["evidence_status"] = ev.get("faculty_decision", {}).get("overall_decision", "pending")
+        else:
+            s["evidence_status"] = "not_generated"
 
-    count = _proctoring_count(doc)
-    s["proctoring_violation_count"] = count
-    s["proctoring_flagged"] = count >= PROCTORING_FLAG_THRESHOLD
-    s["proctoring_suspended"] = count >= PROCTORING_SUSPENSION_THRESHOLD
+        count = _proctoring_count(doc)
+        s["proctoring_violation_count"] = count
+        s["proctoring_flagged"] = count >= PROCTORING_FLAG_THRESHOLD
+        s["proctoring_suspended"] = count >= PROCTORING_SUSPENSION_THRESHOLD
 
-    return SubmissionResponse(**s)
+        results.append(SubmissionResponse(**s))
+    return results
+
+
+async def _enrich_submission(db, doc: dict) -> SubmissionResponse:
+    return (await _enrich_submissions(db, [doc]))[0]
 
 
 @router.post("", response_model=SubmissionResponse, status_code=status.HTTP_201_CREATED)
@@ -82,6 +128,12 @@ async def create_submission(
     assessment = await db.assessments.find_one({"_id": a_oid})
     if not assessment:
         raise VeritasError("Assessment not found.", status_code=404, code="NOT_FOUND")
+    if assessment.get("status") != "published":
+        raise VeritasError(
+            "This assessment is not open for submissions.",
+            status_code=403,
+            code="ASSESSMENT_NOT_PUBLISHED",
+        )
 
     filename = file.filename or ""
     if not filename.lower().endswith(".py"):
@@ -147,27 +199,50 @@ async def create_submission(
     return await _enrich_submission(db, created)
 
 
+async def _faculty_visible_assessment_ids(db, user: Dict[str, Any]) -> List[str]:
+    """Assessment ids a faculty reviewer may see in their queue.
+
+    Mirrors ``assessments._faculty_scope_query``: owned assessments plus
+    unassigned ones (``created_by`` absent). Admins are handled separately and
+    see everything.
+    """
+    cursor = db.assessments.find(
+        {"$or": [{"created_by": str(user["_id"])}, {"created_by": None}]},
+        {"_id": 1},
+    )
+    return [str(d["_id"]) async for d in cursor]
+
+
 @router.get("", response_model=List[SubmissionResponse])
 async def list_submissions(
     user: Dict[str, Any] = Depends(require_roles(ROLE_STUDENT, ROLE_FACULTY, ROLE_ADMIN)),
     assessment_id: Optional[str] = Query(default=None),
     student_identifier: Optional[str] = Query(default=None),
+    scope: Optional[str] = Query(default=None, description="Faculty: 'all' for the institution-wide view."),
 ):
     db = get_database()
     query: dict = {}
-    if assessment_id:
-        query["assessment_id"] = assessment_id
     if is_privileged(user):
+        # Faculty default to their own review scope; admins (and an explicit
+        # `scope=all`) see every submission in the institution.
+        visible_ids: Optional[List[str]] = None
+        if user.get("role") != ROLE_ADMIN and scope != "all":
+            visible_ids = await _faculty_visible_assessment_ids(db, user)
+        if assessment_id:
+            allowed = visible_ids is None or assessment_id in visible_ids
+            query["assessment_id"] = assessment_id if allowed else {"$in": []}
+        elif visible_ids is not None:
+            query["assessment_id"] = {"$in": visible_ids}
         if student_identifier:
             query["student_identifier"] = student_identifier
     else:
+        if assessment_id:
+            query["assessment_id"] = assessment_id
         query["user_id"] = str(user["_id"])
 
     cursor = db.submissions.find(query).sort("submitted_at", -1)
-    results: List[SubmissionResponse] = []
-    async for doc in cursor:
-        results.append(await _enrich_submission(db, doc))
-    return results
+    docs = [doc async for doc in cursor]
+    return await _enrich_submissions(db, docs)
 
 
 async def _load_submission(db, submission_id: str) -> dict:
@@ -187,6 +262,41 @@ async def get_submission(
     doc = await _load_submission(db, submission_id)
     ensure_submission_access(user, doc)
     return await _enrich_submission(db, doc)
+
+
+@router.get("/{submission_id}/timeline", response_model=SubmissionTimeline)
+async def get_submission_timeline(
+    submission_id: str,
+    user: Dict[str, Any] = Depends(require_roles(ROLE_STUDENT, ROLE_FACULTY, ROLE_ADMIN)),
+):
+    """Chronological verification timeline for a submission, from real evidence.
+
+    Aggregates the stored timestamps of submission, analysis, viva, sandbox runs,
+    evidence report, faculty review and proctoring events. Purely read-only.
+    """
+    db = get_database()
+    doc = await _load_submission(db, submission_id)
+    ensure_submission_access(user, doc)
+
+    assessment_title = None
+    if doc.get("assessment_id"):
+        try:
+            a_doc = await db.assessments.find_one(
+                {"_id": parse_object_id(doc["assessment_id"])}
+            )
+            if a_doc:
+                assessment_title = a_doc.get("title")
+        except Exception:
+            pass
+
+    events = await build_evidence_timeline(db, doc)
+    return SubmissionTimeline(
+        submission_id=submission_id,
+        student_identifier=doc.get("student_identifier"),
+        assessment_title=assessment_title,
+        events=[TimelineEvent(**e) for e in events],
+        generated_at=datetime.now(timezone.utc),
+    )
 
 
 @router.post("/{submission_id}/analyze", response_model=AnalysisResponse)
@@ -215,6 +325,7 @@ async def analyze_submission(
                 "artifact_summary": result["artifact_summary"],
                 "identified_concepts": result["identified_concepts"],
                 "ai_summary": result["ai_summary"],
+                "analyzed_at": datetime.now(timezone.utc),
             }
         },
     )

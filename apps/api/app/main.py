@@ -6,14 +6,22 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
 from app.core.database import close_mongo_connection, connect_to_mongo, db_manager
-from app.core.errors import VeritasError, http_exception_handler, veritas_exception_handler
+from app.core.errors import (
+    VeritasError,
+    http_exception_handler,
+    unhandled_exception_handler,
+    veritas_exception_handler,
+)
 from app.routers import (
+    analytics,
     assessments,
     auth,
     demo,
     evidence,
     health,
+    intelligence,
     practical,
+    students,
     submissions,
     viva,
 )
@@ -54,6 +62,7 @@ def create_app() -> FastAPI:
 
     app.add_exception_handler(VeritasError, veritas_exception_handler)
     app.add_exception_handler(HTTPException, http_exception_handler)
+    app.add_exception_handler(Exception, unhandled_exception_handler)
 
     app.include_router(health.router)
     app.include_router(auth.router)
@@ -62,6 +71,9 @@ def create_app() -> FastAPI:
     app.include_router(viva.router)
     app.include_router(practical.router)
     app.include_router(evidence.router)
+    app.include_router(analytics.router)
+    app.include_router(students.router)
+    app.include_router(intelligence.router)
     app.include_router(demo.router)
 
     return app

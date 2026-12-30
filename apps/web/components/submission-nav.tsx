@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Code2, FileCheck2, MessageSquareCode, TerminalSquare } from "lucide-react";
+import { Code2, FileCheck2, MessageSquareCode, TerminalSquare, History } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function SubmissionNav({ submissionId }: { submissionId: string }) {
@@ -13,6 +13,7 @@ export function SubmissionNav({ submissionId }: { submissionId: string }) {
     { href: `/submissions/${submissionId}/viva`, label: "2. AI Viva", icon: MessageSquareCode },
     { href: `/submissions/${submissionId}/practical`, label: "3. Practical Verification", icon: TerminalSquare },
     { href: `/submissions/${submissionId}/evidence`, label: "4. Evidence Report", icon: FileCheck2 },
+    { href: `/submissions/${submissionId}/timeline`, label: "5. Timeline", icon: History },
   ];
 
   return (

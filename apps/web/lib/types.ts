@@ -55,6 +55,8 @@ export interface Assessment {
   deadline?: string | null;
   status: string;
   submission_count?: number;
+  created_by?: string | null;
+  created_by_name?: string | null;
 }
 
 export interface ConceptItem {
@@ -250,6 +252,26 @@ export interface ProctoringEvent {
   occurred_at: string;
 }
 
+export interface MarkContribution {
+  criterion_name: string;
+  status: string;
+  weight: number;
+  status_factor: number;
+  contribution: number;
+  counts_toward_mark?: boolean;
+}
+
+export interface MarkBreakdown {
+  formula: string;
+  criteria: MarkContribution[];
+  base_mark: number;
+  total_weight: number;
+  proctoring_penalty: number;
+  final_mark: number;
+  note: string;
+  excluded_criteria?: string[];
+}
+
 export interface CriterionEvidence {
   criterion_name: string;
   status: CriterionStatus;
@@ -275,6 +297,8 @@ export interface EvidenceReport {
   faculty_decision: {
     overall_decision: "approved" | "overridden" | "needs_followup" | "pending";
     reviewer_note: string;
+    strengths?: string[];
+    improvements?: string[];
     reviewed_at?: string | null;
   };
   llm_source: string;
@@ -284,6 +308,164 @@ export interface EvidenceReport {
   proctoring_events?: ProctoringEvent[];
   provisional_mark?: number | null;
   proctoring_penalty?: number;
+  mark_breakdown?: MarkBreakdown | null;
   created_at: string;
   updated_at: string;
 }
+
+export type MasteryLevel = "Strong" | "Developing" | "Needs improvement" | "Insufficient evidence";
+
+export interface ConceptMasteryItem {
+  concept: string;
+  mastery: MasteryLevel;
+  evidence_sources: string[];
+  viva_answered: number;
+  viva_understood: number;
+  detail: string;
+}
+
+export interface AssessmentActivityItem {
+  submission_id: string;
+  assessment_id: string;
+  assessment_title?: string | null;
+  original_filename?: string | null;
+  submitted_at: string;
+  analysis_status: string;
+  viva_status: string;
+  practical_status: string;
+  evidence_status: string;
+  provisional_mark?: number | null;
+  practical_passed: boolean;
+  reviewed: boolean;
+  reviewer_note: string;
+}
+
+export interface RecommendationItem {
+  concept: string;
+  focus: "strength" | "improve" | "unknown";
+  message: string;
+  suggested_task: string;
+  evidence: string[];
+}
+
+export interface StudentPerformance {
+  student_identifier?: string | null;
+  total_assessments: number;
+  started_assessments: number;
+  completed_assessments: number;
+  pending_assessments: number;
+  average_provisional_mark?: number | null;
+  viva_completion_rate: number;
+  practical_pass_rate: number;
+  concept_mastery: ConceptMasteryItem[];
+  strengths: ConceptMasteryItem[];
+  improvement_areas: ConceptMasteryItem[];
+  recent_activity: AssessmentActivityItem[];
+  recommendations: RecommendationItem[];
+  generated_at: string;
+}
+
+export interface AssessmentConceptStat {
+  concept: string;
+  students_assessed: number;
+  students_strong: number;
+  mastery_rate: number;
+}
+
+export interface CommonMistake {
+  criterion: string;
+  affected_submissions: number;
+  needs_review: number;
+  partial: number;
+  detail: string;
+}
+
+export interface StudentAttentionItem {
+  student_identifier: string;
+  submission_id: string;
+  provisional_mark?: number | null;
+  reason: string;
+  detail: string;
+}
+
+export interface AssessmentAnalytics {
+  assessment_id: string;
+  assessment_title: string;
+  status: string;
+  total_students: number;
+  submission_count: number;
+  completion_rate: number;
+  average_provisional_mark?: number | null;
+  viva_completion_rate: number;
+  practical_completion_rate: number;
+  challenging_concepts: AssessmentConceptStat[];
+  common_mistakes: CommonMistake[];
+  students_requiring_attention: StudentAttentionItem[];
+  generated_at: string;
+}
+
+export interface Student {
+  id: string;
+  name: string;
+  email: string;
+  student_number?: string | null;
+  status: string;
+  university_id?: string | null;
+  university_name?: string | null;
+  submission_count: number;
+  created_at: string;
+  last_login_at?: string | null;
+}
+
+export interface StudentBulkCreateResponse {
+  created: {
+    id: string;
+    name: string;
+    email: string;
+    student_number?: string | null;
+    temporary_password: string;
+  }[];
+  skipped: { email: string; reason: string }[];
+}
+
+export interface TimelineEvent {
+  event_type: string;
+  label: string;
+  detail: string;
+  status?: string | null;
+  occurred_at: string;
+}
+
+export interface SubmissionTimeline {
+  submission_id: string;
+  student_identifier?: string | null;
+  assessment_title?: string | null;
+  events: TimelineEvent[];
+  generated_at: string;
+}
+
+export interface QuestionQualityItem {
+  concept: string;
+  question_type: string;
+  difficulty: string;
+  times_generated: number;
+  times_answered: number;
+  answer_rate: number;
+  understanding_rate: number;
+  followups_required: number;
+  followup_rate: number;
+  avg_answer_length: number;
+  quality_score: number;
+  quality_label: "strong" | "fair" | "weak" | "unanswered" | string;
+  notes: string[];
+}
+
+export interface QuestionBankResponse {
+  assessment_id?: string | null;
+  assessment_title?: string | null;
+  total_questions: number;
+  total_submissions: number;
+  items: QuestionQualityItem[];
+  generated_at: string;
+}
+

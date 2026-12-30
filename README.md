@@ -27,6 +27,17 @@ sandbox, and an evidence-based rubric report — and it produces a complete asse
 4. **Evidence report** — a **4-layer** evidence synthesis (Code Analysis, Viva, Practical,
    Evidence Report) mapped onto each rubric criterion, with cross-verification and
    confidence scoring. Faculty review remains authoritative.
+5. **Student performance surfaces** — once the evidence is in, the student gets an
+   evidence-backed **Performance** dashboard (`/student/performance`), an **Assessment History**
+   view (`/student/history`) and a **Learning Portfolio** (`/student/portfolio`). Every figure is
+   derived from real viva answers, practical runs and faculty decisions — concepts that were never
+   assessed are labelled *Insufficient evidence*, never scored. The same snapshot is exposed to
+   faculty through `GET /analytics/student/by-identifier` for review and comparison.
+6. **Faculty analytics & comparison** — faculty get per-assessment cohort analytics
+   (`/faculty/analytics`: student counts, completion / viva / practical rates, most challenging
+   concepts, common weak rubric criteria, and students requiring attention) and an evidence-based
+   side-by-side **Student Comparison** (`/faculty/compare`). Concepts a student was never assessed
+   on are shown as *Insufficient evidence* rather than being ranked.
 
 ---
 
@@ -38,14 +49,14 @@ techfiesta/
 │   ├── api/                     # FastAPI backend
 │   │   └── app/
 │   │       ├── core/            # config, database, deps, errors, security
-│   │       ├── routers/         # auth, assessments, submissions, viva, practical, evidence, demo, health
+│   │       ├── routers/         # auth, assessments, submissions, viva, practical, evidence, analytics, demo, health
 │   │       ├── schemas/         # Pydantic v2 request/response models
 │   │       ├── services/        # AST analyzer, rule engine, LLM service, sandbox, evidence
 │   │       │   └── providers/   # gemini | openai-compatible | ollama
 │   │       └── utils/           # access control, ObjectId helpers
 │   └── web/                     # Next.js (App Router) frontend
-│       ├── app/                 # routes: login, register, activate, account, faculty, student, submissions/*
-│       ├── components/          # app-shell, submission-nav, ui primitives
+│       ├── app/                 # routes: login, register, activate, account, faculty, student/*, status, submissions/*
+│       ├── components/          # app-shell, header-actions (global search + notifications), submission-nav, ui primitives
 │       └── lib/                 # api client, shared types
 ├── packages/
 │   └── prompts/                 # versioned prompt templates (question_generation, viva_followup,
@@ -125,9 +136,23 @@ npm run dev                       # http://localhost:3000
 | Student | Self-register at `/register` |
 
 - The demo invite token (`FACULTY_INVITE_TOKEN`, default `faculty-activation-demo-token`) is single-use — issue a fresh invitation per faculty account.
-- **Demo data:** an admin can call `POST /demo/seed` (Faculty Console → *Seed Demo*) to load the
-  "CS201: Algorithms & Data Structures" assessment and three sample student personas with
-  contrasting AI-assistance levels.
+- **Demo data:** an admin or faculty member can call `POST /demo/seed` (Faculty Console → *Seed Demo*)
+  to load two published assessments ("CS201: Algorithms & Data Structures", "CS202: Data Structures")
+  and three sample student personas with contrasting AI-assistance levels. Seeding is **idempotent**
+  and can be disabled in real deployments by setting `DEMO_SEED_ENABLED=false` (the endpoint then
+  returns `403 DEMO_SEED_DISABLED`).
+
+**Demo accounts created by `POST /demo/seed`** (never use these in production):
+
+| Role | Email | Password |
+|------|-------|----------|
+| Faculty | `faculty@university.edu` | `Faculty@12345` |
+| Student | `alex.chen@university.edu` | `Student@12345` |
+| Student | `priya.nair@university.edu` | `Student@12345` |
+| Student | `jordan.lee@university.edu` | `Student@12345` |
+
+The seeding call itself requires a privileged session — sign in as the seeded admin
+(`admin@university.edu` / `Admin@12345`) and use *Seed Demo* on the Faculty Overview.
 
 ---
 
@@ -142,6 +167,7 @@ npm run dev                       # http://localhost:3000
 | `SECRET_KEY` | dev value | JWT signing key — **change in production** |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | see defaults | Bootstrap admin credentials |
 | `FACULTY_INVITE_TOKEN` | `faculty-activation-demo-token` | Single-use faculty invitation |
+| `DEMO_SEED_ENABLED` | `true` | Allow `POST /demo/seed` (set `false` in production) |
 | `LLM_PROVIDER` | `openai` | `openai` \| `gemini` \| `ollama` |
 | `LLM_API_KEY` | *(empty)* | Provider key (omit for offline) |
 | `LLM_MODEL` | `gpt-4o-mini` | Model name (e.g. `qwen3:1.7b` for Ollama) |
@@ -238,13 +264,16 @@ All routes are under the backend root (default `http://localhost:8000`).
 
 | Group | Selected endpoints |
 |-------|--------------------|
-| Health | `GET /health` |
+| Health | `GET /health` (returns `mongodb`, `docker_sandbox`, `llm_provider`, `sandbox_image`, `checked_at`) |
 | Auth | `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/register`, `POST /auth/activate`, `GET /auth/universities`, `PATCH /auth/profile`, `POST /auth/change-password` |
 | Assessments | `POST /assessments`, `GET /assessments`, `GET /assessments/{id}`, `PATCH /assessments/{id}`, `DELETE /assessments/{id}` |
 | Submissions | `POST /submissions`, `GET /submissions`, `GET /submissions/{id}`, `POST /submissions/{id}/analyze`, `POST /submissions/{id}/proctoring` |
 | Viva | `GET /viva/{submission_id}`, `POST /viva/{submission_id}/start`, `POST /viva/{session_id}/answer` |
 | Practical | `GET /practical/{submission_id}`, `POST /practical/{submission_id}/generate`, `POST /practical/{task_id}/run`, `GET /practical/{task_id}/runs` |
 | Evidence | `GET /evidence/{submission_id}`, `POST /evidence/{submission_id}/generate`, `PATCH /evidence/{submission_id}/review` |
+| Analytics | `GET /analytics/student/me` (student self), `GET /analytics/student/by-identifier?student_identifier=` (faculty/admin), `GET /analytics/assessment/{assessment_id}` (faculty/admin), `GET /analytics/compare?student_identifier=` (faculty/admin) |
+| Students | `GET /students?q=&status=` (faculty/admin roster, university-scoped), `POST /students/bulk`, `PATCH /students/{id}/status` |
+| Intelligence | `GET /intelligence/questions?assessment_id=` (faculty/admin question bank with quality indicator) |
 | Demo | `POST /demo/seed` |
 
 Interactive docs: http://localhost:8000/docs
@@ -253,20 +282,39 @@ Interactive docs: http://localhost:8000/docs
 
 ## 10. Testing
 
+**Backend (pytest):**
+
 ```bash
 cd apps/api
 .venv\Scripts\python.exe -m pytest -q          # Windows
 # source .venv/bin/activate && pytest -q       # macOS/Linux
 ```
 
-Frontend type-check:
+Current result: **128 passed, 1 skipped**.
+
+**Frontend type-check & production build:**
 
 ```bash
 cd apps/web
 npx tsc --noEmit -p tsconfig.json
+npm run build
 ```
 
-Offline intelligence benchmark:
+**End-to-end (Playwright, against the running Docker stack):**
+
+```bash
+cd apps/web
+npm install                 # installs @playwright/test
+npx playwright install chromium
+npm run test:e2e            # or: npx playwright test
+```
+
+The suite seeds demo data itself (global setup) and covers authentication, role-based navigation,
+the student/faculty journeys, access control, error resilience and the 1440/1280/768/375 px
+responsive layouts — **29 tests**. Set `E2E_BASE_URL` / `E2E_API_URL` to point at a different
+deployment.
+
+**Offline intelligence benchmark:**
 
 ```bash
 cd apps/api
@@ -274,11 +322,29 @@ cd apps/api
 ```
 
 See [`IMPLEMENTATION_REPORT.md`](file:///d:/techfiesta/IMPLEMENTATION_REPORT.md) for the latest
-recorded pass/skip counts and benchmark figures.
+recorded pass/skip counts, the full final report and benchmark figures.
 
 ---
 
-## 11. Project conventions
+## 11. Navigation & access control
+
+- **Role-based route guards:** the workspace shell
+  ([`app-shell.tsx`](file:///d:/techfiesta/apps/web/components/app-shell.tsx)) enforces which roles may
+  open which route prefixes. `/faculty` and `/status` are faculty/admin only; `/student` is
+  student-only; unlisted routes such as `/account` are open to any authenticated user. Typing an
+  out-of-role URL (e.g. a student opening `/faculty`) redirects to the caller's own home
+  (`/student` or `/faculty`).
+- **Backend authorization** is the source of truth: every submission-scoped route calls
+  `ensure_submission_access(user, submission)` (privileged users or the owning student) and mutating
+  assessment/evidence routes use `require_roles(...)`. Students only ever receive **published**
+  assessments and cannot submit to a draft (`403 ASSESSMENT_NOT_PUBLISHED`).
+- **Global search** (top bar) queries the assessments and submissions the signed-in user can already
+  see and links straight to the relevant result; the **notifications** panel derives its items from
+  real submission state (pending reviews, proctoring flags, released results). Neither is decorative.
+
+---
+
+## 12. Project conventions
 
 - **Hard constraints:** rubric weights must total exactly 100%; student submissions are limited to
   100 KB `.py` files; AI Viva is limited to 5 grounded questions with a single-follow-up rule;

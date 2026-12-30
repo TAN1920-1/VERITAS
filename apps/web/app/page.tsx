@@ -58,7 +58,7 @@ export default function SignInPage() {
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12">
       {/* Left brand & geometric proof panel */}
-      <aside className="lg:col-span-6 bg-light-on-background text-dark-on-background p-gutter-xl lg:p-12 flex flex-col justify-between relative overflow-hidden">
+      <aside className="lg:col-span-6 bg-light-on-background text-dark-on-background flex flex-col justify-between relative overflow-hidden">
         <svg
           className="absolute inset-0 w-full h-full opacity-25 pointer-events-none"
           viewBox="0 0 640 800"
@@ -82,7 +82,7 @@ export default function SignInPage() {
           <path d="M126 176 L146 196 L186 156" stroke="#14B8A6" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
 
-        <header className="relative z-10 flex items-center gap-3">
+        <header className="relative z-10 flex items-center gap-3 px-gutter-xl lg:px-12 pt-gutter-xl lg:pt-12">
           <div className="w-10 h-10 rounded-md bg-brand-indigo flex items-center justify-center shadow-sm">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M7 8L3 12L7 16" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -96,7 +96,7 @@ export default function SignInPage() {
           </div>
         </header>
 
-        <div className="relative z-10 my-gutter-xl max-w-lg flex flex-col gap-gutter-lg">
+        <div className="relative z-10 mx-gutter-xl lg:mx-12 my-gutter-xl max-w-lg flex flex-col gap-gutter-lg">
           <h1 className="font-display text-display-lg-mobile lg:text-display-lg text-light-on-primary text-balance">
             Verify understanding. Reveal real ability.
           </h1>
@@ -124,9 +124,11 @@ export default function SignInPage() {
           </div>
         </div>
 
-        <footer className="relative z-10 flex items-center justify-between text-dark-on-surface-subtle">
+        {/* Opaque, full-width footer strip keeps the label readable and clear of
+            the decorative mascot illustration at every viewport height. */}
+        <footer className="relative z-10 w-full bg-light-on-background border-t border-dark-outline px-gutter-xl lg:px-12 py-gutter-sm flex items-center justify-between gap-gutter-sm text-dark-on-surface-subtle">
           <span className="font-body text-body-sm">Academic Integrity &amp; Practical Assessment Platform</span>
-          <span className="font-mono text-mono-sm">v2.4</span>
+          <span className="font-mono text-mono-sm shrink-0">v2.4</span>
         </footer>
       </aside>
 

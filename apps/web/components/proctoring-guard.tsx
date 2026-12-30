@@ -10,6 +10,13 @@ import { Card, CardContent } from "@/components/ui/card";
 // into one violation when they arrive within this window.
 const COOLDOWN_MS = 1200;
 
+// A transient window `blur` (an in-app focus change, or a browser dialog such
+// as the OS file picker opening and closing) must not count as leaving the
+// assessment. We defer the blur and only record it once the window has stayed
+// blurred past this grace window; regaining focus cancels it. A real tab switch
+// is caught immediately by `visibilitychange`.
+const BLUR_GRACE_MS = 400;
+
 // Number of warnings after which the session is suspended. Must match the API's
 // PROCTORING_SUSPENSION_THRESHOLD, which is the authoritative enforcement point.
 export const PROCTORING_SUSPENSION_THRESHOLD = 5;
@@ -115,6 +122,8 @@ export function useProctoringGuard({
   const [fullscreenSupported, setFullscreenSupported] = useState(false);
   const lastViolationAt = useRef(0);
   const countRef = useRef(seedCount);
+  // Pending deferred-blur timer; cleared when the window regains focus.
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // True once we have actually been in fullscreen, so a failed initial request
   // is not mistaken for the student leaving fullscreen.
   const engagedFullscreen = useRef(false);
@@ -152,16 +161,47 @@ export function useProctoringGuard({
   useEffect(() => {
     if (!active) return;
 
-    const handleVisibility = () => {
-      if (document.hidden) registerViolation("tab_switch");
+    const clearBlurTimer = () => {
+      if (blurTimer.current) {
+        clearTimeout(blurTimer.current);
+        blurTimer.current = null;
+      }
     };
-    const handleBlur = () => registerViolation("window_blur");
+
+    const handleVisibility = () => {
+      // A real tab switch / minimise is unambiguous — count it at once and drop
+      // any pending blur so the same switch is not recorded twice.
+      if (document.hidden) {
+        clearBlurTimer();
+        registerViolation("tab_switch");
+      }
+    };
+
+    const handleBlur = () => {
+      // Defer the blur by a short grace window. Expected browser dialogs (the OS
+      // file picker) and in-app focus changes blur the window only momentarily;
+      // a genuine switch away leaves it blurred past the window.
+      clearBlurTimer();
+      blurTimer.current = setTimeout(() => {
+        blurTimer.current = null;
+        if (document.hidden) return; // already counted via visibilitychange
+        registerViolation("window_blur");
+      }, BLUR_GRACE_MS);
+    };
+
+    const handleFocus = () => {
+      // Regained focus within the grace window → transient, not a switch.
+      clearBlurTimer();
+    };
 
     document.addEventListener("visibilitychange", handleVisibility);
     window.addEventListener("blur", handleBlur);
+    window.addEventListener("focus", handleFocus);
     return () => {
+      clearBlurTimer();
       document.removeEventListener("visibilitychange", handleVisibility);
       window.removeEventListener("blur", handleBlur);
+      window.removeEventListener("focus", handleFocus);
     };
   }, [active, registerViolation]);
 

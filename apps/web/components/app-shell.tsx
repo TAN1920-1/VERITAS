@@ -4,21 +4,46 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Bell,
+  Activity,
+  Award,
+  BarChart3,
+  Gauge,
+  History,
   Inbox,
   LayoutDashboard,
+  Library,
+  ListChecks,
   LogOut,
   Menu,
   PlusSquare,
-  Search,
+  Scale,
   Upload,
   UserRound,
+  Users,
   X,
 } from "lucide-react";
-import { useAuth } from "@/components/auth-context";
+import { useAuth, homePathForRole } from "@/components/auth-context";
+import { GlobalSearch, NotificationBell } from "@/components/header-actions";
 import { cn } from "@/lib/utils";
+import type { UserRole } from "@/lib/types";
 
 const PUBLIC_ROUTES = ["/", "/register", "/activate"];
+
+// Routes that belong to a specific role. Paths not listed here are available to
+// any authenticated user (e.g. /account). This blocks a manually-typed URL from
+// crossing role boundaries, e.g. a student opening /faculty.
+const ROLE_ROUTES: { prefix: string; roles: UserRole[] }[] = [
+  { prefix: "/faculty", roles: ["faculty", "admin"] },
+  { prefix: "/student", roles: ["student"] },
+  { prefix: "/status", roles: ["faculty", "admin"] },
+];
+
+function canAccessRoute(pathname: string, role: UserRole): boolean {
+  const guard = ROLE_ROUTES.find(
+    (g) => pathname === g.prefix || pathname.startsWith(`${g.prefix}/`)
+  );
+  return guard ? guard.roles.includes(role) : true;
+}
 
 function VeritasMark({ className }: { className?: string }) {
   return (
@@ -64,10 +89,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isPublicRoute = PUBLIC_ROUTES.includes(pathname);
 
   useEffect(() => {
-    if (!loading && !user && !isPublicRoute) {
-      router.replace("/");
+    if (loading) return;
+    if (!user) {
+      if (!isPublicRoute) router.replace("/");
+      return;
     }
-  }, [loading, user, isPublicRoute, router]);
+    if (!canAccessRoute(pathname, user.role)) {
+      router.replace(homePathForRole(user.role));
+    }
+  }, [loading, user, isPublicRoute, pathname, router]);
 
   const handleSignOut = async () => {
     await logout();
@@ -80,8 +110,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   }
 
-  // While resolving the stored session, do not flash protected content.
-  if (loading || !user) {
+  // While resolving the stored session (or redirecting an out-of-role request),
+  // do not flash protected content.
+  if (loading || !user || !canAccessRoute(pathname, user.role)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-light-background">
         <span className="font-body text-body-md text-light-on-surface-muted">
@@ -94,13 +125,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const navItems = isPrivileged
     ? [
         { href: "/faculty", label: "Overview", icon: LayoutDashboard },
+        { href: "/faculty/assessments", label: "Manage Assessments", icon: ListChecks },
         { href: "/faculty/assessments/new", label: "Create Assessment", icon: PlusSquare },
         { href: "/faculty#submissions", label: "Student Submissions", icon: Inbox },
+        { href: "/faculty/analytics", label: "Analytics", icon: BarChart3 },
+        { href: "/faculty/compare", label: "Compare Students", icon: Scale },
+        { href: "/faculty/questions", label: "Question Bank", icon: Library },
+        { href: "/faculty/students", label: "Students", icon: Users },
+        { href: "/status", label: "System Status", icon: Activity },
         { href: "/account", label: "Account", icon: UserRound },
       ]
     : [
         { href: "/student", label: "Overview", icon: LayoutDashboard },
         { href: "/student/submit", label: "Submit Code", icon: Upload },
+        { href: "/student/performance", label: "Performance", icon: Gauge },
+        { href: "/student/history", label: "History", icon: History },
+        { href: "/student/portfolio", label: "Portfolio", icon: Award },
         { href: "/account", label: "Account", icon: UserRound },
       ];
 
@@ -222,21 +262,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
-            <div className="relative flex-1 hidden sm:flex items-center">
-              <Search
-                className="w-4 h-4 text-light-on-surface-subtle absolute left-3 pointer-events-none"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                placeholder={
-                  isPrivileged
-                    ? "Search students, assessments, or submissions..."
-                    : "Search assessments, courses, or results..."
-                }
-                className="w-full pl-9 pr-3 py-1.5 rounded bg-light-surface-subtle border border-light-outline-subtle font-body text-body-sm text-light-on-surface placeholder:text-light-on-surface-subtle focus:outline-none focus:border-brand-indigo focus-visible:ring-2 focus-visible:ring-brand-indigo"
-              />
-            </div>
+            <GlobalSearch isPrivileged={isPrivileged} />
           </div>
 
           <div className="flex items-center gap-gutter-md">
@@ -244,14 +270,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {user.role === "student" ? "Student" : user.role === "admin" ? "Admin" : "Faculty"}
             </span>
 
-            <button
-              type="button"
-              aria-label="Notifications"
-              className="relative inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-subtle bg-light-surface text-light-on-surface-muted hover:text-light-on-surface transition-colors duration-state-change"
-            >
-              <Bell className="w-4 h-4" />
-              <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-brand-teal" />
-            </button>
+            <NotificationBell isPrivileged={isPrivileged} />
 
             <div className="flex items-center gap-2.5 pl-gutter-sm border-l border-light-outline-subtle">
               <Link

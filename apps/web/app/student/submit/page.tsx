@@ -37,16 +37,38 @@ function SubmitFormContent() {
   const [proctoringCount, setProctoringCount] = useState(0);
   // Opening the OS file picker legitimately blurs the window; suppress the
   // proctoring signal while it is open so choosing a file is not flagged.
+  // Set on the earliest interaction (pointer/key down) because the browser can
+  // blur the window before the input's `click` handler runs.
   const pickerSuppressRef = useRef(false);
+  const suppressTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const beginPickerSuppression = React.useCallback(() => {
+    pickerSuppressRef.current = true;
+    // Safety net: if focus never returns (e.g. the dialog is dismissed in a way
+    // that fires no event), drop the suppression so real violations still count.
+    if (suppressTimeoutRef.current) clearTimeout(suppressTimeoutRef.current);
+    suppressTimeoutRef.current = setTimeout(() => {
+      pickerSuppressRef.current = false;
+      suppressTimeoutRef.current = null;
+    }, 120_000);
+  }, []);
+
+  const endPickerSuppression = React.useCallback(() => {
+    pickerSuppressRef.current = false;
+    if (suppressTimeoutRef.current) {
+      clearTimeout(suppressTimeoutRef.current);
+      suppressTimeoutRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     // Once the picker closes the window regains focus — clear the suppression.
-    const clearSuppress = () => {
-      pickerSuppressRef.current = false;
+    window.addEventListener("focus", endPickerSuppression);
+    return () => {
+      window.removeEventListener("focus", endPickerSuppression);
+      if (suppressTimeoutRef.current) clearTimeout(suppressTimeoutRef.current);
     };
-    window.addEventListener("focus", clearSuppress);
-    return () => window.removeEventListener("focus", clearSuppress);
-  }, []);
+  }, [endPickerSuppression]);
 
   useEffect(() => {
     api
@@ -61,7 +83,7 @@ function SubmitFormContent() {
   }, [assessmentId]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    pickerSuppressRef.current = false;
+    endPickerSuppression();
     setError(null);
     const selected = e.target.files?.[0];
     if (!selected) {
@@ -196,7 +218,14 @@ function SubmitFormContent() {
               <label className="font-label text-label-md text-light-on-surface-muted">
                 Python File (.py, max 100 KB)
               </label>
-              <label className="flex cursor-pointer flex-col items-center justify-center rounded-md border border-dashed border-light-outline bg-light-surface-subtle p-6 transition-colors hover:border-brand-indigo">
+              <label
+                onPointerDown={beginPickerSuppression}
+                onMouseDown={beginPickerSuppression}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") beginPickerSuppression();
+                }}
+                className="flex cursor-pointer flex-col items-center justify-center rounded-md border border-dashed border-light-outline bg-light-surface-subtle p-6 transition-colors hover:border-brand-indigo"
+              >
                 <Upload className="mb-2 h-6 w-6 text-light-primary" />
                 <span className="font-body text-body-md text-light-on-surface">
                   {file ? file.name : "Click to select a .py file"}
@@ -210,10 +239,7 @@ function SubmitFormContent() {
                   type="file"
                   accept=".py"
                   onChange={handleFileChange}
-                  onClick={() => {
-                    // The OS picker is about to steal focus — do not count it.
-                    pickerSuppressRef.current = true;
-                  }}
+                  onClick={beginPickerSuppression}
                   className="hidden"
                 />
               </label>

@@ -6,9 +6,56 @@ from fastapi import APIRouter, Depends
 from app.core.config import get_settings
 from app.core.database import get_database
 from app.core.deps import require_roles
-from app.services.auth_service import ROLE_ADMIN, ROLE_FACULTY
+from app.core.errors import VeritasError
+from app.services.auth_service import (
+    ROLE_ADMIN,
+    ROLE_FACULTY,
+    ROLE_STUDENT,
+    _upsert_university,
+    _upsert_user,
+)
 
 router = APIRouter(prefix="/demo", tags=["demo"])
+
+# Dedicated demo identities. These are NOT production credentials — demo seeding
+# is guarded by DEMO_SEED_ENABLED so it cannot run against a real deployment.
+DEMO_UNIVERSITY = ("Northgate University", "university.edu")
+DEMO_FACULTY = {
+    "email": "faculty@university.edu",
+    "name": "Dr. Morgan Faculty",
+    "password": "Faculty@12345",
+    "department": "Computer Science",
+}
+DEMO_STUDENTS = [
+    {"email": "alex.chen@university.edu", "name": "Alex Chen", "student_number": "S-2001"},
+    {"email": "priya.nair@university.edu", "name": "Priya Nair", "student_number": "S-2002"},
+    {"email": "jordan.lee@university.edu", "name": "Jordan Lee", "student_number": "S-2003"},
+]
+DEMO_STUDENT_PASSWORD = "Student@12345"
+
+SECOND_ASSESSMENT_TITLE = "CS202: Data Structures Practical Verification"
+
+
+async def _ensure_assessment(db, doc: Dict[str, Any]) -> str:
+    """Idempotently create an assessment by title; returns its id.
+
+    When the assessment already exists we backfill the ownership and status
+    fields if they are missing, so an environment seeded before those fields
+    existed is upgraded in place instead of leaving the demo content unowned
+    (and therefore invisible to the demo faculty's review queue).
+    """
+    existing = await db.assessments.find_one({"title": doc["title"]})
+    if existing:
+        patch = {
+            key: doc[key]
+            for key in ("status", "created_by", "created_by_name")
+            if doc.get(key) and not existing.get(key)
+        }
+        if patch:
+            await db.assessments.update_one({"_id": existing["_id"]}, {"$set": patch})
+        return str(existing["_id"])
+    res = await db.assessments.insert_one(doc)
+    return str(res.inserted_id)
 
 
 @router.post("/seed")
@@ -16,19 +63,51 @@ async def seed_demo_data(
     _: Dict[str, Any] = Depends(require_roles(ROLE_FACULTY, ROLE_ADMIN))
 ):
     """
-    Idempotently seed one demo assessment and three sample submissions (Samples A, B, C).
+    Idempotently seed a repeatable demo environment:
+
+    - a demo faculty account and three demo student accounts,
+    - two published assessments ("courses"),
+    - three curated sample submissions (Samples A, B, C).
+
+    Running it twice never creates duplicates and never deletes real data.
     """
-    db = get_database()
     settings = get_settings()
+    if not settings.DEMO_SEED_ENABLED:
+        raise VeritasError(
+            "Demo seeding is disabled in this environment.",
+            status_code=403,
+            code="DEMO_SEED_DISABLED",
+        )
+    db = get_database()
     eval_dir = Path(settings.EVAL_DIR)
+
+    # 0. Shared university + demo accounts (idempotent upserts by email).
+    university_id = await _upsert_university(db, *DEMO_UNIVERSITY)
+    faculty_id = await _upsert_user(
+        db,
+        email=DEMO_FACULTY["email"],
+        name=DEMO_FACULTY["name"],
+        password=DEMO_FACULTY["password"],
+        role=ROLE_FACULTY,
+        university_id=university_id,
+        department=DEMO_FACULTY["department"],
+    )
+    student_ids: Dict[str, str] = {}
+    for student in DEMO_STUDENTS:
+        student_ids[student["email"]] = await _upsert_user(
+            db,
+            email=student["email"],
+            name=student["name"],
+            password=DEMO_STUDENT_PASSWORD,
+            role=ROLE_STUDENT,
+            university_id=university_id,
+        )
 
     # 1. Upsert Demo Assessment
     demo_title = "CS201: Algorithms & Data Structures Verification"
-    existing_assessment = await db.assessments.find_one({"title": demo_title})
-    if existing_assessment:
-        assessment_id = str(existing_assessment["_id"])
-    else:
-        a_doc = {
+    assessment_id = await _ensure_assessment(
+        db,
+        {
             "title": demo_title,
             "description": (
                 "Implement an algorithmic Python module with clear time/space complexity "
@@ -65,14 +144,54 @@ async def seed_demo_data(
             ],
             "created_at": datetime.now(timezone.utc),
             "status": "published",
-        }
-        res = await db.assessments.insert_one(a_doc)
-        assessment_id = str(res.inserted_id)
+            "created_by": faculty_id,
+            "created_by_name": DEMO_FACULTY["name"],
+        },
+    )
+
+    # 1b. A second published assessment so the workspace has more than one "course".
+    second_assessment_id = await _ensure_assessment(
+        db,
+        {
+            "title": SECOND_ASSESSMENT_TITLE,
+            "description": (
+                "Build and verify a data-structure implementation, then defend your "
+                "design and complexity trade-offs during the viva."
+            ),
+            "programming_language": "python",
+            "requirements": (
+                "1. Implement the data structure with correct invariants.\n"
+                "2. Justify every complexity claim in your explanation."
+            ),
+            "rubric_criteria": [
+                {
+                    "name": "Data Structure Correctness",
+                    "description": "Invariants hold across insert, lookup and eviction.",
+                    "weight": 40,
+                },
+                {
+                    "name": "Complexity Reasoning",
+                    "description": "Accurately explains time and space complexity.",
+                    "weight": 30,
+                },
+                {
+                    "name": "Practical Code Modification",
+                    "description": "Adapts the structure to a new requirement in the sandbox.",
+                    "weight": 30,
+                },
+            ],
+            "created_at": datetime.now(timezone.utc),
+            "status": "published",
+            "created_by": faculty_id,
+            "created_by_name": DEMO_FACULTY["name"],
+        },
+    )
 
     samples_meta = [
         {
             "key": "sample_a",
             "student_identifier": "alex.chen (Sample A - Student-Written)",
+            "owner_email": "alex.chen@university.edu",
             "filename": "binary_search_range.py",
             "explanation": (
                 "I wrote two binary search helpers: find_first and find_last. Both keep left and right "
@@ -83,6 +202,7 @@ async def seed_demo_data(
         {
             "key": "sample_b",
             "student_identifier": "priya.nair (Sample B - AI-Assisted, Understands)",
+            "owner_email": "priya.nair@university.edu",
             "filename": "lru_cache.py",
             "explanation": (
                 "I used an AI assistant to help structure the OrderedDict-based LRUCache class, and I "
@@ -93,6 +213,7 @@ async def seed_demo_data(
         {
             "key": "sample_c",
             "student_identifier": "jordan.lee (Sample C - AI-Assisted, Gaps)",
+            "owner_email": "jordan.lee@university.edu",
             "filename": "dijkstra_router.py",
             "explanation": (
                 "This code finds shortest paths in a graph using a dictionary and heapq. I generated the "
@@ -118,6 +239,7 @@ async def seed_demo_data(
         source_code = sample_file.read_text(encoding="utf-8")
         sub_doc = {
             "assessment_id": assessment_id,
+            "user_id": student_ids.get(meta.get("owner_email")),
             "student_identifier": meta["student_identifier"],
             "original_filename": meta["filename"],
             "source_code": source_code,
@@ -141,5 +263,12 @@ async def seed_demo_data(
 
     return {
         "assessment_id": assessment_id,
+        "assessment_ids": [assessment_id, second_assessment_id],
         "seeded_submissions": seeded_submissions,
+        "demo_accounts": {
+            "faculty": {"email": DEMO_FACULTY["email"], "role": ROLE_FACULTY},
+            "students": [
+                {"email": s["email"], "role": ROLE_STUDENT} for s in DEMO_STUDENTS
+            ],
+        },
     }

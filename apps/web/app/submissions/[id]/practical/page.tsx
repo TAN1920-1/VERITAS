@@ -161,9 +161,20 @@ export default function PracticalVerificationPage() {
       </div>
 
       {error && (
-        <div className="flex items-center gap-2 rounded border border-light-error-container bg-light-error-container/50 p-3 font-body text-body-sm text-light-on-error-container">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          <span>{error}</span>
+        <div className="flex items-center justify-between gap-3 rounded border border-light-error-container bg-light-error-container/50 p-3 font-body text-body-sm text-light-on-error-container">
+          <span className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => handleGenerate(Boolean(task))}
+            disabled={generating}
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            {generating ? "Retrying..." : "Try again"}
+          </Button>
         </div>
       )}
 

@@ -102,6 +102,7 @@ async def start_viva(
                     "artifact_summary": analysis["artifact_summary"],
                     "identified_concepts": analysis["identified_concepts"],
                     "ai_summary": analysis["ai_summary"],
+                    "analyzed_at": datetime.now(timezone.utc),
                 }
             },
         )
