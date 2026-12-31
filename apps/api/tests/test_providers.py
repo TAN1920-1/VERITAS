@@ -7,6 +7,7 @@ from app.core.config import get_settings
 from app.services.llm_service import LLMService, LLMServiceError
 from app.services.providers.base import ProviderError
 from app.services.providers.openai_compatible import OpenAICompatibleProvider
+from app.services.providers.ollama import OllamaProvider
 from app.services.providers.registry import registry
 
 
@@ -48,6 +49,35 @@ def test_registry_builds_ollama_without_api_key(monkeypatch):
     assert provider.is_configured() is True
 
 
+def test_registry_builds_groq_and_openrouter_from_existing_provider_abstraction(monkeypatch):
+    _set_env(monkeypatch, LLM_PROVIDER="groq", LLM_API_KEY="groq-test", LLM_MODEL="", LLM_BASE_URL="")
+    primary = registry.build()
+    assert primary.name == "groq"
+    assert primary.model == "openai/gpt-oss-20b"
+    assert primary.base_url == "https://api.groq.com/openai/v1"
+    assert primary.is_configured()
+
+    _set_env(
+        monkeypatch,
+        LLM_SECONDARY_PROVIDER="openrouter",
+        LLM_SECONDARY_API_KEY="openrouter-test",
+        LLM_SECONDARY_MODEL="z-ai/glm-5.3:free",
+        LLM_SECONDARY_BASE_URL="https://openrouter.ai/api/v1",
+    )
+    secondary = registry.build_named("secondary")
+    assert secondary.name == "openrouter"
+    assert secondary.model == "z-ai/glm-5.3:free"
+    assert secondary.is_configured()
+
+
+def test_hosted_provider_rejects_insecure_http_endpoint():
+    provider = OpenAICompatibleProvider(
+        name="groq", base_url="http://api.groq.com/openai/v1", api_key="key",
+        model="openai/gpt-oss-20b", require_https=True,
+    )
+    assert not provider.is_configured()
+
+
 def test_registry_gemini_not_configured_without_key(monkeypatch):
     _set_env(monkeypatch, LLM_PROVIDER="gemini", LLM_API_KEY="")
     provider = registry.build()
@@ -79,7 +109,12 @@ def _provider():
 
 def test_classify_rate_limit_server_error_and_auth():
     p = _provider()
-    assert p._classify("openai", httpx.Response(429, text="rate")).kind == "rate_limit"
+    limited = p._classify("openai", httpx.Response(
+        429, json={"error": {"code": "rate_limit_exceeded"}}, headers={"Retry-After": "30"}
+    ))
+    assert limited.kind == "rate_limit"
+    assert limited.provider_code == "rate_limit_exceeded"
+    assert limited.retry_after_seconds == 30
     assert p._classify("openai", httpx.Response(500, text="boom")).kind == "server_error"
     assert p._classify("openai", httpx.Response(401, text="nope")).kind == "auth"
     assert p._classify("openai", httpx.Response(400, text="bad")).kind == "bad_request"
@@ -146,6 +181,10 @@ async def test_enhance_json_never_raises_on_provider_failure(monkeypatch):
         LLM_API_KEY="sk-test",
         LLM_BASE_URL="http://x/v1",
         LLM_ENHANCEMENT_ENABLED="true",
+        LLM_SECONDARY_PROVIDER="",
+        LLM_SECONDARY_API_KEY="",
+        LLM_SECONDARY_MODEL="",
+        LLM_SECONDARY_BASE_URL="",
     )
 
     async def boom(self, system_prompt, user_prompt, *, timeout, retries=0, backoff=0.5):
@@ -236,6 +275,10 @@ async def test_optional_enhancement_does_not_disable_provider(monkeypatch):
         LLM_API_KEY="sk-test",
         LLM_BASE_URL="http://x/v1",
         LLM_ENHANCEMENT_ENABLED="true",
+        LLM_SECONDARY_PROVIDER="",
+        LLM_SECONDARY_API_KEY="",
+        LLM_SECONDARY_MODEL="",
+        LLM_SECONDARY_BASE_URL="",
     )
 
     calls = {"n": 0}
@@ -320,12 +363,53 @@ async def test_once_raises_network_kind(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_network_exception_does_not_surface_endpoint_query_credentials(monkeypatch):
+    secret = "do-not-log-this-key"
+    _patch_client(
+        monkeypatch,
+        post=lambda: (_ for _ in ()).throw(
+            httpx.ConnectError(f"failed for https://provider.example/path?key={secret}")
+        ),
+    )
+    provider = OpenAICompatibleProvider(
+        name="provider", base_url="https://provider.example/path?key=do-not-log-this-key",
+        api_key=secret, model="test-model", require_https=True,
+    )
+    with pytest.raises(ProviderError) as exc:
+        await provider.complete_json("s", "u", timeout=1, retries=0)
+    assert secret not in str(exc.value)
+    assert exc.value.__cause__ is None
+
+
+@pytest.mark.asyncio
 async def test_health_check_reflects_status_code(monkeypatch):
     p = _provider()
     _patch_client(monkeypatch, get=lambda: _FakeResponse(200, payload={"data": []}))
     assert await p.health_check() is True
+    _patch_client(monkeypatch, get=lambda: _FakeResponse(401, text="unauthorized"))
+    assert await p.health_check() is False
     _patch_client(monkeypatch, get=lambda: _FakeResponse(503, text="unavailable"))
     assert await p.health_check() is False
+
+
+def test_cost_is_only_estimated_when_usage_and_dated_rates_exist(monkeypatch):
+    _set_env(
+        monkeypatch,
+        LLM_INPUT_USD_PER_MILLION_TOKENS="0.5",
+        LLM_OUTPUT_USD_PER_MILLION_TOKENS="1.0",
+        LLM_PRICING_SOURCE="https://provider.example/pricing",
+        LLM_PRICING_AS_OF="2026-12-31",
+        LLM_SECONDARY_PROVIDER="",
+    )
+    provider = OpenAICompatibleProvider(
+        name="groq", base_url="https://api.groq.com/openai/v1", api_key="k",
+        model="openai/gpt-oss-20b", require_https=True,
+    )
+    input_tokens, output_tokens, estimate = LLMService._usage_cost(
+        provider, {"prompt_tokens": 100, "completion_tokens": 25}
+    )
+    assert (input_tokens, output_tokens) == (100, 25)
+    assert estimate == pytest.approx(0.000075)
 
 
 def test_concurrency_guard_respects_limit(monkeypatch):
@@ -377,5 +461,86 @@ async def test_disable_thinking_controls_reasoning_effort(monkeypatch):
 
     await _provider().complete_json("s", "u", timeout=1, retries=0)
     assert "reasoning_effort" not in captured["payload"]
+
+
+# --- dedicated local Ollama provider -------------------------------------------
+
+def test_ollama_provider_normalizes_server_root_and_uses_configured_model():
+    provider = OllamaProvider(
+        base_url="http://localhost:11434/",
+        model="qwen3:1.7b",
+        max_concurrency=2,
+    )
+    assert provider.base_url == "http://localhost:11434/v1"
+    assert provider.model == "qwen3:1.7b"
+    assert provider.name == "ollama"
+    assert provider.is_configured()
+
+
+@pytest.mark.asyncio
+async def test_ollama_provider_caps_timeout_and_disables_json_mode(monkeypatch):
+    provider = OllamaProvider(
+        base_url="http://localhost:11434/v1",
+        model="qwen3:1.7b",
+        default_timeout=1.25,
+    )
+    captured = {}
+
+    async def fake_once(system_prompt, user_prompt, timeout):
+        captured["timeout"] = timeout
+        return '{"ok": true}'
+
+    monkeypatch.setattr(provider, "_once", fake_once)
+    assert await provider.complete_json("system", "user", timeout=10) == '{"ok": true}'
+    assert captured["timeout"] == 1.25
+    assert provider.supports_response_format is False
+    assert provider.disable_thinking is True
+
+
+@pytest.mark.asyncio
+async def test_ollama_provider_bounds_concurrent_requests(monkeypatch):
+    provider = OllamaProvider(
+        base_url="http://localhost:11434/v1",
+        model="qwen3:1.7b",
+        max_concurrency=1,
+    )
+    current = 0
+    maximum = 0
+
+    async def fake_once(system_prompt, user_prompt, timeout):
+        nonlocal current, maximum
+        current += 1
+        maximum = max(maximum, current)
+        await __import__("asyncio").sleep(0.01)
+        current -= 1
+        return "{}"
+
+    monkeypatch.setattr(provider, "_once", fake_once)
+    import asyncio
+
+    await asyncio.gather(
+        provider.complete_json("s", "u1", timeout=1),
+        provider.complete_json("s", "u2", timeout=1),
+    )
+    assert maximum == 1
+
+
+@pytest.mark.asyncio
+async def test_ollama_health_check_requires_configured_model(monkeypatch):
+    provider = OllamaProvider(
+        base_url="http://localhost:11434/v1",
+        model="qwen3:1.7b",
+    )
+    _patch_client(
+        monkeypatch,
+        get=lambda: _FakeResponse(200, payload={"data": [{"id": "qwen3:1.7b"}]}),
+    )
+    assert await provider.health_check()
+
+    _patch_client(
+        monkeypatch,
+        get=lambda: _FakeResponse(200, payload={"data": [{"id": "other-model"}]}),
+    )
+    assert not await provider.health_check()
 
 

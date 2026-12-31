@@ -2,6 +2,7 @@ import json
 from typing import Any, Dict, List, Literal, Optional, Tuple
 from pydantic import BaseModel, Field
 from app.services.ast_analyzer import format_numbered_code
+from app.services.context_reducer import relevant_code_context
 from app.services.llm_service import llm
 from app.services.prompt_loader import load_prompt_template, render_prompt
 
@@ -47,12 +48,13 @@ async def generate_practical_task(
     ast_summary: Dict[str, Any],
     demo_sample_key: Optional[str] = None,
     extra_instructions: str = "",
+    cloud_consent: bool = False,
 ) -> Tuple[Dict[str, Any], str]:
     prompt = load_prompt_template("practical_generation", "v1")
     user_prompt = render_prompt(
         prompt["user_template"],
         ast_summary=json.dumps(ast_summary, indent=2),
-        numbered_code=format_numbered_code(source_code),
+        numbered_code=relevant_code_context(source_code, ast_summary),
     )
     if extra_instructions:
         user_prompt = f"{user_prompt}\n\n### Correction Requirements\n{extra_instructions}"
@@ -63,6 +65,10 @@ async def generate_practical_task(
         response_schema=PracticalGenerationOutput,
         demo_sample_key=demo_sample_key,
         cache_task_key="practical_generation",
+        task_type="practical_generation",
+        complexity="complex",
+        sensitive_data=True,
+        cloud_consent=cloud_consent,
     )
 
     return result, llm_source

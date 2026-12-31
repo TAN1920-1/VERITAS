@@ -120,6 +120,7 @@ async def _generate_and_store(db, submission_id: str, sub: dict) -> dict:
         practical_task=task,
         latest_run=latest_run,
         demo_sample_key=sub.get("demo_sample_key"),
+        cloud_consent=bool(sub.get("cloud_ai_consent", False)),
     )
 
     now = datetime.now(timezone.utc)

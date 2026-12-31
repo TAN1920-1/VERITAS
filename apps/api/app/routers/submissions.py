@@ -90,6 +90,7 @@ async def _enrich_submissions(db, docs: List[dict]) -> List[SubmissionResponse]:
             latest_run = latest_run_by_task.get(str(task["_id"]))
             if latest_run:
                 s["practical_status"] = "passed" if latest_run.get("passed") else "attempted"
+                s["practical_latest_run_at"] = latest_run.get("created_at")
             else:
                 s["practical_status"] = "generated"
         else:
@@ -98,6 +99,9 @@ async def _enrich_submissions(db, docs: List[dict]) -> List[SubmissionResponse]:
         ev = evidence_by_sub.get(sub_id)
         if ev:
             s["evidence_status"] = ev.get("faculty_decision", {}).get("overall_decision", "pending")
+            s["evidence_created_at"] = ev.get("created_at")
+            s["evidence_updated_at"] = ev.get("updated_at")
+            s["evidence_reviewed_at"] = (ev.get("faculty_decision") or {}).get("reviewed_at")
         else:
             s["evidence_status"] = "not_generated"
 
@@ -105,6 +109,11 @@ async def _enrich_submissions(db, docs: List[dict]) -> List[SubmissionResponse]:
         s["proctoring_violation_count"] = count
         s["proctoring_flagged"] = count >= PROCTORING_FLAG_THRESHOLD
         s["proctoring_suspended"] = count >= PROCTORING_SUSPENSION_THRESHOLD
+        events = doc.get("proctoring_events") or []
+        if count >= PROCTORING_FLAG_THRESHOLD and len(events) >= PROCTORING_FLAG_THRESHOLD:
+            s["proctoring_flagged_at"] = events[PROCTORING_FLAG_THRESHOLD - 1].get("occurred_at")
+        if count >= PROCTORING_SUSPENSION_THRESHOLD and len(events) >= PROCTORING_SUSPENSION_THRESHOLD:
+            s["proctoring_suspended_at"] = events[PROCTORING_SUSPENSION_THRESHOLD - 1].get("occurred_at")
 
         results.append(SubmissionResponse(**s))
     return results
@@ -120,6 +129,7 @@ async def create_submission(
     assessment_id: str = Form(...),
     student_identifier: Optional[str] = Form(default=None),
     explanation: str = Form(..., min_length=10, max_length=5000),
+    cloud_ai_consent: bool = Form(default=False),
     proctoring_violation_count: int = Form(default=0),
     file: UploadFile = File(...),
 ):
@@ -184,6 +194,9 @@ async def create_submission(
         "original_filename": filename,
         "source_code": source_code,
         "explanation": explanation.strip(),
+        "cloud_ai_consent": bool(cloud_ai_consent),
+        "cloud_ai_consent_at": datetime.now(timezone.utc) if cloud_ai_consent else None,
+        "cloud_ai_consent_version": "hosted-ai-v1" if cloud_ai_consent else None,
         "artifact_summary": None,
         "identified_concepts": [],
         "ai_summary": None,
@@ -315,6 +328,7 @@ async def analyze_submission(
         source_code=doc["source_code"],
         explanation=doc["explanation"],
         demo_sample_key=doc.get("demo_sample_key"),
+        cloud_consent=bool(doc.get("cloud_ai_consent", False)),
     )
 
     await db.submissions.update_one(

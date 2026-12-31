@@ -4,7 +4,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from pydantic import BaseModel, Field
 
 from app.core.config import PROCTORING_MARK_PENALTY
-from app.services.ast_analyzer import format_numbered_code
+from app.services.context_reducer import compact_ast_summary, relevant_code_context
 from app.services.llm_service import llm
 from app.services.prompt_loader import load_prompt_template, render_prompt
 
@@ -448,22 +448,76 @@ async def _try_enhance_evidence(
     viva_transcript: List[Dict[str, Any]],
     practical_summary: Dict[str, Any],
     demo_sample_key: Optional[str],
+    baseline: Dict[str, Any],
+    cloud_consent: bool = False,
 ) -> Optional[Dict[str, Any]]:
     prompt = load_prompt_template("evidence_generation", "v1")
     user_prompt = render_prompt(
         prompt["user_template"],
         rubric_criteria=json.dumps(rubric_criteria, indent=2),
-        ast_summary=json.dumps(ast_summary, indent=2),
-        numbered_code=format_numbered_code(source_code),
-        viva_transcript=json.dumps(viva_transcript, indent=2),
-        practical_results=json.dumps(practical_summary, indent=2),
+        ast_summary=json.dumps(compact_ast_summary(ast_summary, max_items=60), indent=2),
+        numbered_code=relevant_code_context(source_code, ast_summary, budget=8000),
+        viva_transcript=json.dumps([
+            {**a, "question": str(a.get("question", ""))[:600],
+             "student_answer": str(a.get("student_answer", ""))[:1200],
+             "assessment_note": str(a.get("assessment_note", ""))[:500]}
+            for a in viva_transcript
+        ], indent=2),
+        practical_results=json.dumps({
+            **practical_summary,
+            "stdout": str(practical_summary.get("stdout", ""))[:1500],
+            "stderr": str(practical_summary.get("stderr", ""))[:1000],
+        }, indent=2),
     )
+
+    expected_names = {str(c.get("name", "")).strip() for c in rubric_criteria}
+    baseline_by_name = {
+        str(row.get("criterion_name", "")).strip(): row
+        for row in baseline.get("rubric_results", [])
+    }
+
+    def validate_output(data: Dict[str, Any]) -> None:
+        rows = data.get("rubric_results", [])
+        names = [str(r.get("criterion_name", "")).strip() for r in rows]
+        if len(names) != len(set(names)) or set(names) != expected_names:
+            raise ValueError("Evidence draft rubric references do not match the assessment rubric")
+        for row in rows:
+            if row.get("status") not in {"Supported", "Partial", "Needs review"}:
+                raise ValueError("Evidence draft contains an invalid rubric status")
+            trusted = baseline_by_name.get(str(row.get("criterion_name", "")).strip())
+            if trusted and row.get("status") != trusted.get("status"):
+                raise ValueError("Evidence draft conflicts with deterministic rubric evaluation")
+        draft = str(data.get("overall_summary", "")).lower()
+        no_execution = (
+            practical_summary.get("execution_status") in {None, "Not executed"}
+            or practical_summary.get("task_description") == "Not generated"
+        )
+        if no_execution and any(
+            phrase in draft
+            for phrase in ("sandbox passed", "tests passed", "execution passed", "successfully executed")
+        ):
+            raise ValueError("Evidence draft claims unobserved sandbox execution")
+        if practical_summary.get("passed") is False and any(
+            phrase in draft for phrase in ("sandbox passed", "tests passed", "execution passed")
+        ):
+            raise ValueError("Evidence draft contradicts the sandbox verdict")
+        if practical_summary.get("tests_total"):
+            import re
+            expected = f"{practical_summary.get('tests_passed', 0)}/{practical_summary.get('tests_total', 0)}"
+            for claimed in re.findall(r"\b(\d+\s*/\s*\d+)\b", draft):
+                if claimed.replace(" ", "") != expected:
+                    raise ValueError("Evidence draft contains an incorrect test count")
     result = await llm.enhance_json(
         system_prompt=prompt["system"],
         user_prompt=user_prompt,
         response_schema=EvidenceGenerationOutput,
         demo_sample_key=demo_sample_key,
         cache_task_key="evidence_generation",
+        task_type="evidence_summary",
+        complexity="complex",
+        sensitive_data=True,
+        cloud_consent=cloud_consent,
+        validator=validate_output,
     )
     if result is None:
         return None
@@ -480,6 +534,7 @@ async def generate_evidence_report(
     practical_task: Optional[Dict[str, Any]],
     latest_run: Optional[Dict[str, Any]],
     demo_sample_key: Optional[str] = None,
+    cloud_consent: bool = False,
 ) -> Tuple[Dict[str, Any], str]:
     """Fallback-first evidence generation: deterministic baseline, optional LLM polish."""
     viva_transcript = []
@@ -513,32 +568,15 @@ async def generate_evidence_report(
     )
 
     enhanced = await _try_enhance_evidence(
-        source_code, ast_summary, rubric_criteria, viva_transcript, practical_summary, demo_sample_key
+        source_code, ast_summary, rubric_criteria, viva_transcript, practical_summary,
+        demo_sample_key, baseline, cloud_consent
     )
     if enhanced is not None:
         source = enhanced.pop("_source", "live")
         llm_source = "demo_cache" if source == "demo_cache" else "llm_enhanced"
-        # The deterministic layer owns the two facts an enhancement must not
-        # contradict: whether a criterion counts toward the mark (so a missing
-        # artifact never re-introduces a penalty) and the status of the practical
-        # criterion, which reflects a real sandbox run rather than prose.
-        baseline_by_name = {
-            r.get("criterion_name"): r for r in baseline["rubric_results"]
-        }
-        results = []
-        for r in enhanced.get("rubric_results", []):
-            r.setdefault("confidence", 0.7)
-            r["evaluation_source"] = llm_source
-            base = baseline_by_name.get(r.get("criterion_name"))
-            r["counts_toward_mark"] = (
-                base.get("counts_toward_mark", True) if base else True
-            )
-            if base is not None and _classify_criterion(r.get("criterion_name", "")) == "practical":
-                r["status"] = base["status"]
-            results.append(r)
         return {
             "overall_summary": enhanced.get("overall_summary", baseline["overall_summary"]),
-            "rubric_results": results or baseline["rubric_results"],
+            "rubric_results": baseline["rubric_results"],
         }, llm_source
 
     return baseline, "rule_based"

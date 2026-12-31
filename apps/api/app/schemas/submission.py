@@ -47,3 +47,9 @@ class SubmissionResponse(BaseModel):
     proctoring_violation_count: int = 0
     proctoring_flagged: bool = False
     proctoring_suspended: bool = False
+    proctoring_flagged_at: Optional[datetime] = None
+    proctoring_suspended_at: Optional[datetime] = None
+    practical_latest_run_at: Optional[datetime] = None
+    evidence_created_at: Optional[datetime] = None
+    evidence_updated_at: Optional[datetime] = None
+    evidence_reviewed_at: Optional[datetime] = None

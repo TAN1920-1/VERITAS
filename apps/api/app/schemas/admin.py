@@ -190,4 +190,5 @@ class InstitutionAnalyticsResponse(BaseModel):
 class SystemStatusResponse(BaseModel):
     status: Literal["operational", "degraded", "down"]
     services: List[ServiceHealth] = Field(default_factory=list)
+    intelligence: Dict[str, Any] = Field(default_factory=dict)
     checked_at: datetime

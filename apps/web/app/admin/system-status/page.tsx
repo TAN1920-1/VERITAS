@@ -195,6 +195,92 @@ export default function AdminSystemStatusPage() {
         ) : null}
       </section>
 
+      {status?.intelligence && (
+        <section className="bg-light-surface border border-light-outline-subtle rounded-md overflow-hidden shadow-sm">
+          <div className="px-gutter-lg py-gutter-md border-b border-light-outline-subtle">
+            <h2 className="font-title text-title-lg text-light-on-surface">AI routing and quality</h2>
+            <p className="font-body text-body-sm text-light-on-surface-muted mt-1">
+              Aggregate provider diagnostics only. Prompts, answers, source code, and credentials are not shown.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-gutter-lg">
+            <div className="rounded border border-light-outline-subtle p-3">
+              <div className="font-body text-body-sm text-light-on-surface-muted">Primary provider</div>
+              <div className="font-label text-label-md text-light-on-surface">
+                {status.intelligence.provider ?? "Not configured"}
+                {status.intelligence.model ? " · " + status.intelligence.model : ""}
+              </div>
+            </div>
+            <div className="rounded border border-light-outline-subtle p-3">
+              <div className="font-body text-body-sm text-light-on-surface-muted">Local model</div>
+              <div className="font-label text-label-md text-light-on-surface">
+                {status.intelligence.local_provider
+                  ? status.intelligence.local_provider + " · " + (status.intelligence.local_model ?? "configured") + (status.intelligence.local_available ? " · online" : " · offline")
+                  : "Not configured"}
+              </div>
+            </div>
+            <div className="rounded border border-light-outline-subtle p-3">
+              <div className="font-body text-body-sm text-light-on-surface-muted">Secondary provider</div>
+              <div className="font-label text-label-md text-light-on-surface">
+                {status.intelligence.secondary_provider ?? "Not configured"}
+              </div>
+            </div>
+            <div className="rounded border border-light-outline-subtle p-3">
+              <div className="font-body text-body-sm text-light-on-surface-muted">Cloud student data</div>
+              <div className="font-label text-label-md text-light-on-surface">
+                {status.intelligence.cloud_student_data_allowed ? "Institution policy permits; consent still required" : "Blocked by institution policy"}
+              </div>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead>
+                <tr className="border-t border-light-outline-subtle text-light-on-surface-muted font-label text-label-sm">
+                  <th className="px-gutter-lg py-2">Task / last model</th>
+                  <th className="px-3 py-2">Provider attempts</th>
+                  <th className="px-3 py-2">Avg latency</th>
+                  <th className="px-3 py-2">Failures</th>
+                  <th className="px-3 py-2">Fallbacks</th>
+                  <th className="px-3 py-2">Retries</th>
+                  <th className="px-3 py-2">Cache hits / rate</th>
+                  <th className="px-3 py-2">Tokens / estimated cost</th>
+                  <th className="px-gutter-lg py-2">Validation failures</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Object.entries(status.intelligence.task_metrics ?? {}).map(([task, metric]) => (
+                  <tr key={task} className="border-t border-light-outline-subtle text-light-on-surface font-body text-body-sm">
+                    <td className="px-gutter-lg py-2 font-medium">
+                      <div>{task}</div>
+                      <div className="font-normal text-light-on-surface-muted">
+                        {metric.last_provider ?? "—"}
+                        {metric.last_model ? " · " + metric.last_model : ""}
+                      </div>
+                    </td>
+                    <td className="px-3 py-2">{metric.requests}</td>
+                    <td className="px-3 py-2">{metric.average_latency_ms.toFixed(1)} ms</td>
+                    <td className="px-3 py-2">{metric.failures}</td>
+                    <td className="px-3 py-2">{metric.fallbacks}</td>
+                    <td className="px-3 py-2">{metric.retries}</td>
+                    <td className="px-3 py-2">{metric.cache_hits} / {metric.cache_hit_rate.toFixed(1)}%</td>
+                    <td className="px-3 py-2">
+                      {metric.input_tokens + metric.output_tokens === 0 ? "Usage unavailable" : `${metric.input_tokens.toLocaleString()} in / ${metric.output_tokens.toLocaleString()} out`}
+                      <div className="text-light-on-surface-muted">
+                        {metric.cost_available === 0 ? "Cost unavailable" : `est. $${metric.estimated_cost_usd.toFixed(6)}`}
+                      </div>
+                    </td>
+                    <td className="px-gutter-lg py-2">{metric.validation_failures}</td>
+                  </tr>
+                ))}
+                {Object.keys(status.intelligence.task_metrics ?? {}).length === 0 && (
+                  <tr><td colSpan={9} className="px-gutter-lg py-4 text-light-on-surface-muted">No AI tasks recorded in this API process yet.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
       {status && (
         <p className="font-body text-body-sm text-light-on-surface-subtle">
           Last successful check: {new Date(status.checked_at).toLocaleString()}

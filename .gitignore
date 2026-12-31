@@ -18,8 +18,8 @@ next-env.d.ts
 
 # Environment & Secrets
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 
 # Logs & OS
 *.log

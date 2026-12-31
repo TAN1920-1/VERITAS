@@ -192,6 +192,39 @@ export interface InstitutionAnalytics {
 export interface SystemStatusResponse {
   status: "operational" | "degraded" | "down";
   services: ServiceHealth[];
+  intelligence?: {
+    provider?: string;
+    model?: string | null;
+    configured?: boolean;
+    available?: boolean;
+    secondary_provider?: string | null;
+    local_provider?: string | null;
+    local_model?: string | null;
+    local_available?: boolean;
+    cloud_student_data_allowed?: boolean;
+    task_metrics?: Record<string, {
+      requests: number;
+      average_latency_ms: number;
+      fallbacks: number;
+      retries: number;
+      cache_hits: number;
+      cache_hit_rate: number;
+      logical_requests: number;
+      validation_failures: number;
+      provider_calls: Record<string, number>;
+      provider_models: Record<string, string>;
+      last_provider?: string | null;
+      last_model?: string | null;
+      failures: number;
+      input_tokens: number;
+      output_tokens: number;
+      usage_unavailable: number;
+      estimated_cost_usd: number;
+      cost_unavailable: number;
+      cost_available: number;
+    }>;
+    request_cache?: { enabled: boolean; entries: number };
+  };
   checked_at: string;
 }
 
@@ -295,6 +328,12 @@ export interface Submission {
   proctoring_violation_count?: number;
   proctoring_flagged?: boolean;
   proctoring_suspended?: boolean;
+  proctoring_flagged_at?: string | null;
+  proctoring_suspended_at?: string | null;
+  practical_latest_run_at?: string | null;
+  evidence_created_at?: string | null;
+  evidence_updated_at?: string | null;
+  evidence_reviewed_at?: string | null;
 }
 
 export interface AnalysisResponse {

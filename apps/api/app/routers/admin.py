@@ -50,6 +50,78 @@ ADMIN_ONLY = require_roles(svc.ROLE_ADMIN)
 _PENDING_DECISIONS = ("pending", "needs_followup")
 
 
+def _safe_intelligence_status(raw: Dict[str, Any]) -> Dict[str, Any]:
+    """Allow-list admin diagnostics so provider exceptions cannot leak secrets."""
+    import re
+
+    def safe_label(value: Any) -> Optional[str]:
+        if not isinstance(value, str) or len(value) > 100:
+            return None
+        if not re.fullmatch(r"[A-Za-z0-9_.:/-]+", value):
+            return None
+        if re.search(r"(secret|token|api.?key|password)", value, re.I):
+            return None
+        return value
+
+    safe: Dict[str, Any] = {}
+    for key in (
+        "provider", "model", "configured", "available", "rate_limited",
+        "secondary_provider", "local_provider", "local_model",
+        "cloud_student_data_allowed", "local_available", "secondary_available",
+    ):
+        value = raw.get(key)
+        if key in {"provider", "model", "secondary_provider", "local_provider", "local_model"}:
+            value = safe_label(value)
+        if isinstance(value, (str, int, float, bool)):
+            safe[key] = value
+    raw_cache = raw.get("request_cache") or {}
+    safe["request_cache"] = {
+        "enabled": bool(raw_cache.get("enabled")),
+        "entries": max(0, int(raw_cache.get("entries", 0) or 0)),
+    }
+    safe["last_error"] = (
+        raw.get("last_error")
+        if raw.get("last_error") in {"timeout", "rate_limit", "auth", "server_error", "network", "bad_request", "bad_response", "error"}
+        else None
+    )
+    safe["metrics"] = {
+        provider: {key: value for key, value in row.items()
+                   if isinstance(value, (int, float)) and key != "last_error"}
+        for provider, row in (raw.get("metrics") or {}).items()
+        if isinstance(provider, str) and isinstance(row, dict)
+    }
+    safe["task_metrics"] = {}
+    for task, row in (raw.get("task_metrics") or {}).items():
+        if not isinstance(task, str) or not isinstance(row, dict):
+            continue
+        item = {}
+        for key in ("requests", "latency_ms_total", "average_latency_ms", "fallbacks",
+                    "cache_hits", "cache_hit_rate", "logical_requests",
+                    "validation_failures", "retries", "failures", "input_tokens",
+                    "output_tokens", "usage_unavailable", "estimated_cost_usd",
+                    "cost_unavailable", "cost_available"):
+            if isinstance(row.get(key), (int, float)):
+                item[key] = row[key]
+        if isinstance(row.get("provider_calls"), dict):
+            item["provider_calls"] = {
+                label: count for provider, count in row["provider_calls"].items()
+                if (label := safe_label(provider)) and isinstance(count, (int, float))
+            }
+        if isinstance(row.get("provider_models"), dict):
+            models = {}
+            for provider, model_value in row["provider_models"].items():
+                label = safe_label(provider)
+                model_label = safe_label(model_value)
+                if label and model_label:
+                    models[label] = model_label
+            item["provider_models"] = models
+        for key in ("last_provider", "last_model"):
+            if (value := safe_label(row.get(key))):
+                item[key] = value
+        safe["task_metrics"][task] = item
+    return safe
+
+
 def _aware(dt: Optional[datetime]) -> Optional[datetime]:
     """Normalise a stored datetime to UTC-aware so sorting/arithmetic is safe."""
     if dt is None:
@@ -684,6 +756,7 @@ async def system_status(admin: Dict[str, Any] = Depends(ADMIN_ONLY)):
     return SystemStatusResponse(
         status=_overall_status(services),
         services=services,
+        intelligence=_safe_intelligence_status(await llm.detailed_provider_status()),
         checked_at=datetime.now(timezone.utc),
     )
 

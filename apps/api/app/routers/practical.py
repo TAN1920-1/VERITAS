@@ -112,6 +112,7 @@ async def _validate_against_reference(
         ast_summary=sub["artifact_summary"],
         demo_sample_key=sub.get("demo_sample_key"),
         extra_instructions=VALIDATION_RETRY_INSTRUCTIONS,
+        cloud_consent=bool(sub.get("cloud_ai_consent", False)),
     )
     retry_result = await sandbox.run(
         student_code=retry["reference_solution"],
@@ -171,6 +172,7 @@ async def create_practical_task(
         source_code=sub["source_code"],
         ast_summary=sub["artifact_summary"],
         demo_sample_key=sub.get("demo_sample_key"),
+        cloud_consent=bool(sub.get("cloud_ai_consent", False)),
     )
     generated, llm_source, validation_status = await _validate_against_reference(
         generated, llm_source, sub

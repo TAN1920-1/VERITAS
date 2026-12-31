@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import random
 
 import httpx
 
@@ -18,6 +19,7 @@ class GeminiProvider(BaseProvider):
         self.api_key = (api_key or "").strip()
         self.model = model or "gemini-2.0-flash"
         self.base_url = base_url.rstrip("/")
+        self.last_usage = {}
 
     def is_configured(self) -> bool:
         return self.api_key not in _PLACEHOLDER_KEYS and bool(self.base_url)
@@ -31,7 +33,7 @@ class GeminiProvider(BaseProvider):
             return ProviderError(f"Gemini rejected the API key ({code}).", kind="auth", status_code=code)
         if code >= 500:
             return ProviderError(f"Gemini server error ({code}).", kind="server_error", status_code=code)
-        return ProviderError(f"Gemini returned HTTP {code}: {resp.text[:200]}", kind="bad_request", status_code=code)
+        return ProviderError(f"Gemini returned HTTP {code}.", kind="bad_request", status_code=code)
 
     async def _once(self, system_prompt: str, user_prompt: str, timeout: float) -> str:
         url = f"{self.base_url}/models/{self.model}:generateContent?key={self.api_key}"
@@ -43,15 +45,18 @@ class GeminiProvider(BaseProvider):
         try:
             async with httpx.AsyncClient(timeout=timeout) as client:
                 resp = await client.post(url, json=payload)
-        except httpx.TimeoutException as exc:
-            raise ProviderError("Gemini request timed out.", kind="timeout") from exc
-        except httpx.RequestError as exc:
-            raise ProviderError(f"Gemini network error: {exc}", kind="network") from exc
+        except httpx.TimeoutException:
+            raise ProviderError("Gemini request timed out.", kind="timeout") from None
+        except httpx.RequestError:
+            raise ProviderError("Gemini network request failed.", kind="network") from None
 
         if resp.status_code >= 400:
             raise self._classify(resp)
         try:
-            return resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+            payload = resp.json()
+            usage = payload.get("usageMetadata")
+            self.last_usage = dict(usage) if isinstance(usage, dict) else {}
+            return payload["candidates"][0]["content"]["parts"][0]["text"]
         except (KeyError, IndexError, TypeError) as exc:
             raise ProviderError(
                 "Gemini returned an unexpected response structure.", kind="bad_response"
@@ -67,13 +72,19 @@ class GeminiProvider(BaseProvider):
         backoff: float = 0.5,
     ) -> str:
         attempt = 0
+        self.last_retry_count = 0
+        self.last_usage = {}
         while True:
             try:
-                return await self._once(system_prompt, user_prompt, timeout)
+                result = await self._once(system_prompt, user_prompt, timeout)
+                self.last_retry_count = attempt
+                return result
             except ProviderError as exc:
                 if exc.kind in RETRYABLE_KINDS and attempt < retries:
                     attempt += 1
-                    await asyncio.sleep(backoff * attempt)
+                    self.last_retry_count = attempt
+                    delay = backoff * (2 ** (attempt - 1)) * random.uniform(0.75, 1.25)
+                    await asyncio.sleep(min(10.0, delay))
                     continue
                 raise
 
@@ -83,6 +94,6 @@ class GeminiProvider(BaseProvider):
         try:
             async with httpx.AsyncClient(timeout=timeout) as client:
                 resp = await client.get(f"{self.base_url}/models?key={self.api_key}")
-            return resp.status_code < 500
+            return 200 <= resp.status_code < 300
         except Exception:
             return False

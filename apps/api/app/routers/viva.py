@@ -93,6 +93,7 @@ async def start_viva(
             source_code=sub["source_code"],
             explanation=sub["explanation"],
             demo_sample_key=sub.get("demo_sample_key"),
+            cloud_consent=bool(sub.get("cloud_ai_consent", False)),
         )
         await db.submissions.update_one(
             {"_id": sub_oid},
@@ -127,6 +128,7 @@ async def start_viva(
         identified_concepts=sub.get("identified_concepts", []),
         demo_sample_key=sub.get("demo_sample_key"),
         assessment=assessment,
+        cloud_consent=bool(sub.get("cloud_ai_consent", False)),
     )
 
     now = datetime.now(timezone.utc)
@@ -222,6 +224,7 @@ async def submit_viva_answer(
             demo_sample_key=sub.get("demo_sample_key"),
             question_index=q_idx,
             ast_summary=sub.get("artifact_summary"),
+            cloud_consent=bool(sub.get("cloud_ai_consent", False)),
         )
         answers.append(
             {
@@ -271,6 +274,7 @@ async def submit_viva_answer(
         demo_sample_key=sub.get("demo_sample_key"),
         question_index=q_idx,
         ast_summary=sub.get("artifact_summary"),
+        cloud_consent=bool(sub.get("cloud_ai_consent", False)),
     )
 
     answers.append(

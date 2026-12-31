@@ -659,6 +659,11 @@ def validate_generated_questions(
     total_lines = max(len(source_code.splitlines()), 1)
     valid_functions = {f.get("name") for f in (ast.get("functions") or [])}
     valid_classes = {c.get("name") for c in (ast.get("classes") or [])}
+    symbol_spans = {
+        str(item.get("name")): (int(item.get("start_line", 0)), int(item.get("end_line", 0)))
+        for item in list(ast.get("functions") or []) + list(ast.get("classes") or [])
+        if item.get("name")
+    }
     valid_variables = {v.get("name") for v in (ast.get("variables") or [])}
     valid_symbols = {s for s in (valid_functions | valid_classes) if s}
 
@@ -677,6 +682,13 @@ def validate_generated_questions(
         fname = pointer.get("function_name")
         if fname and valid_symbols and fname not in valid_symbols:
             issues.append(f"Question {idx} references non-existent function '{fname}'.")
+        if fname in symbol_spans:
+            symbol_start, symbol_end = symbol_spans[str(fname)]
+            if s < symbol_start or e > symbol_end:
+                issues.append(
+                    f"Question {idx} pointer range {s}-{e} does not stay inside "
+                    f"'{fname}' ({symbol_start}-{symbol_end})."
+                )
         # Identifier grounding: any `backticked` identifier must exist somewhere in the code.
         for ident in re.findall(r"`([A-Za-z_][A-Za-z0-9_]*)`", text):
             if ident in valid_symbols or ident in valid_variables:

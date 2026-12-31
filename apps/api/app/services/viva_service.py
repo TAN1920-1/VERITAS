@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from app.core.errors import VeritasError
 from app.services.answer_evaluator import assess_answer, build_followup_question
-from app.services.ast_analyzer import format_numbered_code
+from app.services.context_reducer import compact_ast_summary, relevant_code_context
 from app.services.llm_service import llm
 from app.services.prompt_loader import load_prompt_template, render_prompt
 from app.services.rule_engine import (
@@ -89,6 +89,11 @@ def validate_questions_against_ast(
     valid_functions = {f["name"] for f in ast_summary.get("functions", [])}
     valid_classes = {c["name"] for c in ast_summary.get("classes", [])}
     valid_symbols = valid_functions | valid_classes
+    symbol_spans = {
+        str(item["name"]): (int(item["start_line"]), int(item["end_line"]))
+        for item in (ast_summary.get("functions", []) + ast_summary.get("classes", []))
+        if item.get("name") is not None
+    }
 
     for idx, q in enumerate(questions, start=1):
         sp = q.source_pointer
@@ -104,6 +109,15 @@ def validate_questions_against_ast(
                 status_code=502,
                 code="INVALID_SOURCE_POINTER",
             )
+        if sp.function_name in symbol_spans:
+            symbol_start, symbol_end = symbol_spans[sp.function_name]
+            if sp.start_line < symbol_start or sp.end_line > symbol_end:
+                raise VeritasError(
+                    f"Question {idx} source range {sp.start_line}-{sp.end_line} is outside "
+                    f"'{sp.function_name}' (lines {symbol_start}-{symbol_end}).",
+                    status_code=502,
+                    code="INVALID_SOURCE_POINTER",
+                )
 
 
 def _normalize_enhanced(questions: List[GeneratedQuestion]) -> List[Dict[str, Any]]:
@@ -184,6 +198,8 @@ async def _try_enhance_questions(
     ast_summary: Dict[str, Any],
     identified_concepts: List[Dict[str, Any]],
     demo_sample_key: Optional[str],
+    assessment: Optional[Dict[str, Any]] = None,
+    cloud_consent: bool = False,
 ) -> Optional[Tuple[List[Dict[str, Any]], str]]:
     """Attempt an optional LLM enhancement of the question set.
 
@@ -195,9 +211,33 @@ async def _try_enhance_questions(
     user_prompt = render_prompt(
         prompt["user_template"],
         concepts=json.dumps(identified_concepts, indent=2),
-        ast_summary=json.dumps(ast_summary, indent=2),
-        numbered_code=format_numbered_code(source_code),
+        ast_summary=json.dumps(compact_ast_summary(ast_summary), indent=2),
+        numbered_code=relevant_code_context(source_code, ast_summary),
     )
+
+    if assessment:
+        user_prompt += "\n\nAssessment requirements (use only if provided):\n" + json.dumps(
+            {"title": assessment.get("title"), "description": assessment.get("description"),
+             "requirements": assessment.get("requirements", "")}, ensure_ascii=False
+        )
+
+    total_lines = len(source_code.splitlines())
+
+    def validate_output(data: Dict[str, Any]) -> None:
+        parsed_questions = [GeneratedQuestion.model_validate(q) for q in data.get("questions", [])]
+        validate_questions_against_ast(parsed_questions, ast_summary, total_lines)
+        normalized = _normalize_enhanced(parsed_questions)
+        issues = validate_generated_questions(
+            normalized, ast_summary, source_code, require_exactly=5
+        )
+        if issues:
+            raise ValueError("Viva output failed grounding checks: " + "; ".join(issues[:3]))
+        requirements = (assessment or {}).get("requirements") or ""
+        if not requirements and any(
+            re.search(r"\bnew requirement\b|requirements you were given", q["question_text"], re.I)
+            for q in normalized
+        ):
+            raise ValueError("Viva output refers to an unstated assessment requirement")
 
     result = await llm.enhance_json(
         system_prompt=prompt["system"],
@@ -205,6 +245,11 @@ async def _try_enhance_questions(
         response_schema=QuestionGenerationOutput,
         demo_sample_key=demo_sample_key,
         cache_task_key="question_generation",
+        task_type="viva_generation",
+        complexity="complex",
+        sensitive_data=True,
+        cloud_consent=cloud_consent,
+        validator=validate_output,
     )
     if result is None:
         return None
@@ -235,6 +280,7 @@ async def generate_grounded_questions(
     identified_concepts: List[Dict[str, Any]],
     demo_sample_key: Optional[str] = None,
     assessment: Optional[Dict[str, Any]] = None,
+    cloud_consent: bool = False,
 ) -> Tuple[List[Dict[str, Any]], str]:
     """Fallback-first question generation.
 
@@ -247,7 +293,8 @@ async def generate_grounded_questions(
     )
 
     enhanced = await _try_enhance_questions(
-        source_code, ast_summary, identified_concepts, demo_sample_key
+        source_code, ast_summary, identified_concepts, demo_sample_key,
+        assessment, cloud_consent,
     )
     if enhanced is not None:
         return enhanced
@@ -261,6 +308,8 @@ async def _try_enhance_evaluation(
     student_answer: str,
     demo_sample_key: Optional[str],
     question_index: int,
+    ast_summary: Optional[Dict[str, Any]] = None,
+    cloud_consent: bool = False,
 ) -> Optional[Dict[str, Any]]:
     sp = question.get("source_pointer", {})
     lines = source_code.splitlines()
@@ -279,12 +328,30 @@ async def _try_enhance_evaluation(
         student_answer=student_answer,
     )
 
+    total_lines = max(len(source_code.splitlines()), 1)
+
+    def validate_output(data: Dict[str, Any]) -> None:
+        if not _text_is_grounded(
+            str(data.get("assessment_note", "")), question, ast_summary or {}, source_code, total_lines
+        ):
+            raise ValueError("Examiner note is not grounded in the current question")
+        followup = str(data.get("followup_question") or "")
+        if followup and not _text_is_grounded(
+            followup, question, ast_summary or {}, source_code, total_lines
+        ):
+            raise ValueError("Follow-up is not grounded in the current question")
+
     result = await llm.enhance_json(
         system_prompt=prompt["system"],
         user_prompt=user_prompt,
         response_schema=VivaFollowupOutput,
         demo_sample_key=demo_sample_key,
         cache_task_key=f"viva_followup_q{question_index}",
+        task_type="viva_followup",
+        complexity="complex",
+        sensitive_data=True,
+        cloud_consent=cloud_consent,
+        validator=validate_output,
     )
     if result is None:
         return None
@@ -300,6 +367,7 @@ async def evaluate_viva_answer(
     demo_sample_key: Optional[str] = None,
     question_index: int = 0,
     ast_summary: Optional[Dict[str, Any]] = None,
+    cloud_consent: bool = False,
 ) -> Tuple[Dict[str, Any], str]:
     """Evidence-based answer evaluation.
 
@@ -316,7 +384,8 @@ async def evaluate_viva_answer(
     llm_evidence: Optional[Dict[str, Any]] = None
 
     enhanced = await _try_enhance_evaluation(
-        source_code, question, student_answer, demo_sample_key, question_index
+        source_code, question, student_answer, demo_sample_key, question_index,
+        ast_summary, cloud_consent,
     )
     if enhanced is not None:
         source = enhanced.pop("_source", "live")

@@ -63,13 +63,60 @@ class Settings(BaseSettings):
     # curated A/B/C sample data cannot be injected into a production database.
     DEMO_SEED_ENABLED: bool = True
 
-    # LLM (optional enhancement only — VERITAS works fully without any provider)
-    LLM_PROVIDER: str = "openai"  # "openai" | "gemini" | "ollama"
+    # LLM and hybrid-intelligence routing. Deterministic assessment always runs
+    # regardless of provider availability.
+    LLM_DEPLOYMENT_MODE: str = "auto"  # local | online | auto
+    LLM_PROVIDER: str = "openai"  # openai | groq | openrouter | gemini | ollama
     LLM_API_KEY: str = ""
     LLM_MODEL: str = "gpt-4o-mini"
     LLM_BASE_URL: str = "https://api.openai.com/v1"
     LLM_TIMEOUT_SECONDS: int = 30
     LLM_DEMO_CACHE_ENABLED: bool = True
+
+    # Optional local Ollama. An explicitly configured LLM_PROVIDER=ollama keeps
+    # the legacy LLM_BASE_URL/LLM_MODEL values; these fields allow local + cloud
+    # providers to coexist.
+    LLM_LOCAL_ENABLED: bool = True
+    LLM_LOCAL_BASE_URL: str = ""
+    LLM_LOCAL_MODEL: str = ""
+    LLM_LOCAL_API_KEY: str = ""
+    LLM_LOCAL_TIMEOUT_SECONDS: float = 12.0
+    LLM_LOCAL_MAX_CONCURRENCY: int = 1
+    LLM_LOCAL_CLOUD_FALLBACK_ENABLED: bool = False
+
+    # Independently configured second hosted provider used only on controlled
+    # failover. Supported names currently match the provider registry.
+    LLM_SECONDARY_PROVIDER: str = ""
+    LLM_SECONDARY_API_KEY: str = ""
+    LLM_SECONDARY_MODEL: str = ""
+    LLM_SECONDARY_BASE_URL: str = ""
+    LLM_SECONDARY_TIMEOUT_SECONDS: float = 30.0
+    # Optional per-million-token price data. Blank values keep estimated cost
+    # unavailable; never infer a billed amount from missing provider usage.
+    LLM_INPUT_USD_PER_MILLION_TOKENS: str = ""
+    LLM_OUTPUT_USD_PER_MILLION_TOKENS: str = ""
+    LLM_PRICING_SOURCE: str = ""
+    LLM_PRICING_AS_OF: str = ""
+    LLM_SECONDARY_INPUT_USD_PER_MILLION_TOKENS: str = ""
+    LLM_SECONDARY_OUTPUT_USD_PER_MILLION_TOKENS: str = ""
+    LLM_SECONDARY_PRICING_SOURCE: str = ""
+    LLM_SECONDARY_PRICING_AS_OF: str = ""
+    OPENROUTER_HTTP_REFERER: str = ""
+    OPENROUTER_APP_TITLE: str = "VERITAS"
+
+    # Cloud processing of student source/answers is opt-in at both institution
+    # policy and per-submission consent. Defaults deny transmission.
+    LLM_CLOUD_STUDENT_DATA_ALLOWED: bool = False
+    LLM_CLOUD_CONSENT_REQUIRED: bool = True
+
+    # JSON map: {"viva_generation":{"complex":["primary","secondary"]}}.
+    # Values may name local, primary, secondary, openai, gemini, or ollama.
+    LLM_TASK_ROUTES_JSON: str = ""
+    LLM_MAX_CONTEXT_CHARS: int = 24000
+    LLM_REQUEST_CACHE_ENABLED: bool = True
+    LLM_REQUEST_CACHE_TTL_SECONDS: int = 300
+    LLM_HEALTH_CACHE_TTL_SECONDS: float = 15.0
+    LLM_CIRCUIT_BREAKER_SECONDS: int = 45
 
     # Fallback-first enhancement controls (Phase 5)
     LLM_ENHANCEMENT_ENABLED: bool = True

@@ -18,9 +18,13 @@ interface SearchHit {
 
 function formatRelative(value?: string | null): string {
   if (!value) return "";
-  const then = new Date(value).getTime();
+  // Mongo stores UTC datetimes without tzinfo. FastAPI can therefore return
+  // an ISO timestamp with no suffix; browsers interpret that as local time.
+  const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value);
+  const normalized = hasTimezone ? value : `${value}Z`;
+  const then = new Date(normalized).getTime();
   if (Number.isNaN(then)) return "";
-  const diff = Date.now() - then;
+  const diff = Math.max(0, Date.now() - then);
   const mins = Math.round(diff / 60000);
   if (mins < 1) return "just now";
   if (mins < 60) return `${mins}m ago`;
@@ -28,7 +32,7 @@ function formatRelative(value?: string | null): string {
   if (hours < 24) return `${hours}h ago`;
   const days = Math.round(hours / 24);
   if (days < 7) return `${days}d ago`;
-  return new Date(value).toLocaleDateString(undefined, {
+  return new Date(normalized).toLocaleDateString(undefined, {
     month: "short",
     day: "numeric",
   });
@@ -42,8 +46,8 @@ function useWorkspaceData(enabled: boolean, includeStudents = false) {
   const [error, setError] = useState<string | null>(null);
   const loadedRef = useRef(false);
 
-  const load = useCallback(async () => {
-    if (loadedRef.current) return;
+  const load = useCallback(async (force = false) => {
+    if (loadedRef.current && !force) return;
     loadedRef.current = true;
     setLoading(true);
     setError(null);
@@ -346,7 +350,7 @@ export function NotificationBell({ isPrivileged }: { isPrivileged: boolean }) {
           detail: `${label} reached the proctoring violation limit.`,
           href,
           tone: "danger",
-          created_at: s.submitted_at,
+          created_at: s.proctoring_suspended_at || s.submitted_at,
         });
       } else if (s.proctoring_flagged) {
         out.push({
@@ -355,7 +359,7 @@ export function NotificationBell({ isPrivileged }: { isPrivileged: boolean }) {
           detail: `${label} exceeded the warning threshold.`,
           href,
           tone: "warning",
-          created_at: s.submitted_at,
+          created_at: s.proctoring_flagged_at || s.submitted_at,
         });
       }
 
@@ -367,7 +371,7 @@ export function NotificationBell({ isPrivileged }: { isPrivileged: boolean }) {
             detail: `${label} — latest run did not pass.`,
             href: `/submissions/${s.id}/practical`,
             tone: "warning",
-            created_at: s.submitted_at,
+            created_at: s.practical_latest_run_at || s.submitted_at,
           });
         }
         if (s.evidence_status === "pending" || s.evidence_status === "not_generated") {
@@ -377,7 +381,7 @@ export function NotificationBell({ isPrivileged }: { isPrivileged: boolean }) {
             detail: label,
             href,
             tone: "info",
-            created_at: s.submitted_at,
+            created_at: s.evidence_created_at || s.submitted_at,
           });
         }
       } else if (s.evidence_status === "approved" || s.evidence_status === "overridden") {
@@ -387,7 +391,7 @@ export function NotificationBell({ isPrivileged }: { isPrivileged: boolean }) {
           detail: label,
           href,
           tone: "info",
-          created_at: s.submitted_at,
+          created_at: s.evidence_reviewed_at || s.evidence_updated_at || s.submitted_at,
         });
       }
       if (out.length >= 12) break;
@@ -415,7 +419,7 @@ export function NotificationBell({ isPrivileged }: { isPrivileged: boolean }) {
         aria-expanded={open}
         onClick={() => {
           setOpen((v) => !v);
-          void reload();
+          void reload(true);
         }}
         className="relative inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-subtle bg-light-surface text-light-on-surface-muted hover:text-light-on-surface transition-colors duration-state-change"
       >

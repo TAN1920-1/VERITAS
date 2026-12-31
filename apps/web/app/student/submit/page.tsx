@@ -29,6 +29,7 @@ function SubmitFormContent() {
     searchParams.get("assessmentId") || ""
   );
   const [explanation, setExplanation] = useState("");
+  const [cloudAiConsent, setCloudAiConsent] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -131,6 +132,7 @@ function SubmitFormContent() {
       formData.append("explanation", explanation.trim());
       formData.append("file", file);
       formData.append("proctoring_violation_count", String(proctoringCount));
+      formData.append("cloud_ai_consent", String(cloudAiConsent));
 
       const created = await api.createSubmission(formData);
       router.push(`/submissions/${created.id}/analysis`);
@@ -257,6 +259,21 @@ function SubmitFormContent() {
                 placeholder="Explain how your code works, key design choices, and any AI assistance used..."
               />
             </div>
+
+            <label className="flex items-start gap-3 rounded border border-light-outline bg-light-surface-subtle p-3 font-body text-body-sm text-light-on-surface-muted">
+              <input
+                type="checkbox"
+                checked={cloudAiConsent}
+                onChange={(e) => setCloudAiConsent(e.target.checked)}
+                className="mt-1 h-4 w-4 accent-brand-indigo"
+              />
+              <span>
+                I consent to sending my submitted code, explanation, and viva answers to
+                configured hosted AI providers for enhanced question generation and evidence
+                summaries, if my institution allows it. This is optional; deterministic and
+                local processing can still be used without consent.
+              </span>
+            </label>
           </CardContent>
         </Card>
 

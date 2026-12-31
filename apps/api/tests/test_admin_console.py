@@ -417,7 +417,8 @@ async def test_system_status_failures_and_no_secret_leak(client, admin_headers):
     with (
         patch("app.routers.admin.ping_mongo", new=AsyncMock(return_value=False)),
         patch("app.routers.admin._check_docker", return_value=False),
-        patch("app.routers.admin.llm.provider_status", return_value=fake_llm),
+            patch("app.routers.admin.llm.provider_status", return_value=fake_llm),
+        patch("app.routers.admin.llm.detailed_provider_status", new=AsyncMock(return_value=fake_llm)),
     ):
         resp = await client.get("/admin/system-status", headers=admin_headers)
     assert resp.status_code == 200, resp.text

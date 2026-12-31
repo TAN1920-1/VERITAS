@@ -6,7 +6,9 @@ VERITAS is an academic assessment platform that evaluates whether a student genu
 understands the code they submitted. It combines a deterministic Python-AST analysis
 engine, an AI viva (question-and-answer) session, a Dockerized practical-verification
 sandbox, and an evidence-based rubric report — and it produces a complete assessment
-**fully offline**, with optional LLM providers used only as a quality enhancement.
+with optional deterministic, local Ollama, and hosted AI layers routed by task.
+Core code evidence and rubric decisions remain deterministic; model output is
+validated before use.
 
 > **Maintaining this file:** `README.md` is the single, authoritative project README.
 > Detailed, per-task change history is kept in [`IMPLEMENTATION_REPORT.md`](file:///d:/techfiesta/IMPLEMENTATION_REPORT.md).
@@ -63,7 +65,9 @@ techfiesta/
 │                                #   evidence_generation, concept_extraction, practical_generation)
 ├── eval/
 │   ├── samples/                 # seeded demo submissions (binary_search_range, lru_cache, dijkstra_router)
-│   └── evaluation/              # cached LLM responses for offline demo (sample_a/b/c_cache.json)
+│   └── evaluation/              # demo cache and synthetic multi-provider evaluation harness
+├── docs/
+│   └── hybrid-intelligence.md   # routing, privacy, deployment and evaluation
 ├── docker-compose.yml
 └── .env.example
 ```
@@ -168,15 +172,20 @@ The seeding call itself requires a privileged session — sign in as the seeded 
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | see defaults | Bootstrap admin credentials |
 | `FACULTY_INVITE_TOKEN` | `faculty-activation-demo-token` | Single-use faculty invitation |
 | `DEMO_SEED_ENABLED` | `true` | Allow `POST /demo/seed` (set `false` in production) |
-| `LLM_PROVIDER` | `openai` | `openai` \| `gemini` \| `ollama` |
-| `LLM_API_KEY` | *(empty)* | Provider key (omit for offline) |
-| `LLM_MODEL` | `gpt-4o-mini` | Model name (e.g. `qwen3:1.7b` for Ollama) |
-| `LLM_BASE_URL` | `https://api.openai.com/v1` | API base (Ollama in Docker: `http://host.docker.internal:11434/v1`) |
+| `LLM_PROVIDER` | `groq` in `.env.example` | `groq` \| `openrouter` \| `openai` \| `gemini` \| `ollama` |
+| `LLM_API_KEY` | *(empty)* | Backend-only primary provider key (omit for local-only use) |
+| `LLM_MODEL` | `openai/gpt-oss-20b` in `.env.example` | Configurable model ID |
+| `LLM_BASE_URL` | Groq OpenAI-compatible endpoint | Primary provider API base |
+| `LLM_SECONDARY_PROVIDER` | `openrouter` in `.env.example` | Optional independent failover provider |
+| `LLM_SECONDARY_API_KEY` | *(empty)* | Backend-only secondary provider key |
+| `LLM_SECONDARY_MODEL` | `z-ai/glm-5.3:free` in `.env.example` | Configurable secondary model ID |
+| `LLM_LOCAL_MODEL` | `qwen3:1.7b` in `.env.example` | Local Ollama model for lightweight tasks |
 | `LLM_ENHANCEMENT_ENABLED` | `true` | Toggle optional live LLM enhancement |
 | `LLM_ENHANCEMENT_TIMEOUT_SECONDS` | `4.0` | Hard ceiling before falling back to rule-based results |
 | `LLM_HEALTH_COOLDOWN_SECONDS` | `60` | Provider skip window after a failure |
 | `LLM_MAX_CONCURRENCY` | `1` | Max simultaneous inference requests |
 | `LLM_DEMO_CACHE_ENABLED` | `true` | Serve curated demo responses offline |
+| `LLM_*_PRICING_*` | *(empty)* | Optional dated token pricing used only for estimates when provider usage is available |
 | `SANDBOX_*` | see `.env.example` | Docker sandbox image, timeout, memory, CPU, PID and output limits |
 
 ---
