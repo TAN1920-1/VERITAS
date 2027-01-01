@@ -31,7 +31,7 @@ function HistoryCard({ item }: { item: AssessmentActivityItem }) {
     <article className="bg-light-surface border border-light-outline-subtle rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
       <header className="flex flex-col sm:flex-row sm:items-start justify-between gap-gutter-sm">
         <div className="flex flex-col gap-1 min-w-0">
-          <h3 className="font-title text-title-lg text-light-on-surface truncate">
+          <h3 className="font-title text-title-lg text-light-on-surface break-words">
             {item.assessment_title || item.original_filename || "Assessment"}
           </h3>
           <span className="font-body text-body-sm text-light-on-surface-subtle">
@@ -63,9 +63,9 @@ function HistoryCard({ item }: { item: AssessmentActivityItem }) {
       {item.reviewer_note && (
         <div className="flex items-start gap-3 p-gutter-md rounded bg-primary-tint/50 border border-light-outline-subtle">
           <MessageSquareQuote className="w-4 h-4 text-light-primary shrink-0 mt-0.5" aria-hidden="true" />
-          <div className="flex flex-col gap-0.5">
+          <div className="flex flex-col gap-0.5 min-w-0">
             <span className="font-label text-label-sm text-light-on-surface-muted">Faculty feedback</span>
-            <span className="font-body text-body-sm text-light-on-surface">{item.reviewer_note}</span>
+            <span className="font-body text-body-sm text-light-on-surface break-words">{item.reviewer_note}</span>
           </div>
         </div>
       )}

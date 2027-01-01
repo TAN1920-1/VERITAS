@@ -139,7 +139,7 @@ export default function AdminAnalyticsPage() {
       </div>
 
       {/* Provisional vs Faculty-Confirmed Banner */}
-      <div className="flex items-start gap-3 px-gutter-lg py-gutter-md rounded-md bg-warning-tint border border-light-warning-container text-light-on-warning-container">
+      <div className="flex items-start gap-3 px-gutter-md sm:px-gutter-lg py-gutter-md rounded-md bg-warning-tint border border-light-warning-container text-light-on-warning-container">
         <Info className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
         <p className="font-body text-body-sm">
           {analytics?.provisional_note ||
@@ -191,9 +191,9 @@ export default function AdminAnalyticsPage() {
 
       {error && (
         <div role="alert" className="flex items-center justify-between gap-3 px-4 py-3 rounded bg-light-error-container text-light-on-error-container">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <AlertCircle className="w-4 h-4 shrink-0" />
-            <span className="font-body text-body-sm">{error}</span>
+            <span className="font-body text-body-sm break-words">{error}</span>
           </div>
           <Button variant="outline" size="sm" onClick={load}>
             Retry
@@ -264,7 +264,7 @@ export default function AdminAnalyticsPage() {
 
           {/* Graphical Completion Overview & Faculty Review Stacked Bar */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
-            <section className="bg-light-surface border border-light-outline-subtle rounded-md p-gutter-lg shadow-sm flex flex-col gap-4">
+            <section className="bg-light-surface border border-light-outline-subtle rounded-md p-gutter-md sm:p-gutter-lg shadow-sm flex flex-col gap-4">
               <div className="flex items-center justify-between">
                 <h2 className="font-title text-title-lg text-light-on-surface">
                   Completion Pipeline
@@ -298,7 +298,7 @@ export default function AdminAnalyticsPage() {
 
             <section
               id="reviews"
-              className="bg-light-surface border border-light-outline-subtle rounded-md p-gutter-lg shadow-sm flex flex-col gap-4"
+              className="bg-light-surface border border-light-outline-subtle rounded-md p-gutter-md sm:p-gutter-lg shadow-sm flex flex-col gap-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-title text-title-lg text-light-on-surface flex items-center gap-2">
@@ -366,7 +366,7 @@ export default function AdminAnalyticsPage() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
             {/* Rubric Outcomes (Stacked Bars) */}
-            <section className="bg-light-surface border border-light-outline-subtle rounded-md p-gutter-lg shadow-sm flex flex-col gap-4">
+            <section className="bg-light-surface border border-light-outline-subtle rounded-md p-gutter-md sm:p-gutter-lg shadow-sm flex flex-col gap-4">
               <div className="flex items-center justify-between">
                 <h2 className="font-title text-title-lg text-light-on-surface flex items-center gap-2">
                   <BarChart3 className="w-4 h-4 text-light-primary" aria-hidden="true" />
@@ -404,7 +404,7 @@ export default function AdminAnalyticsPage() {
             </section>
 
             {/* Student Engagement by Course */}
-            <section className="bg-light-surface border border-light-outline-subtle rounded-md p-gutter-lg shadow-sm flex flex-col gap-4">
+            <section className="bg-light-surface border border-light-outline-subtle rounded-md p-gutter-md sm:p-gutter-lg shadow-sm flex flex-col gap-4">
               <h2 className="font-title text-title-lg text-light-on-surface">
                 Student Engagement by Course
               </h2>
@@ -430,7 +430,7 @@ export default function AdminAnalyticsPage() {
           </div>
 
           {/* Faculty Engagement & Workload (Read-only) */}
-          <section className="bg-light-surface border border-light-outline-subtle rounded-md p-gutter-lg shadow-sm flex flex-col gap-4">
+          <section className="bg-light-surface border border-light-outline-subtle rounded-md p-gutter-md sm:p-gutter-lg shadow-sm flex flex-col gap-4">
             <div>
               <h2 className="font-title text-title-lg text-light-on-surface">
                 Faculty Engagement &amp; Workload (Read-only)

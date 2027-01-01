@@ -107,11 +107,11 @@ export default function FacultyComparePage() {
               className="rounded border border-light-outline-subtle bg-light-surface px-3 py-2 font-body text-body-sm text-light-on-surface focus:outline-none focus:border-brand-indigo"
             />
           </label>
-          <Button variant="secondary" size="md" onClick={addIdentifier} disabled={identifiers.length >= 5}>
+          <Button variant="secondary" size="md" className="w-full sm:w-auto" onClick={addIdentifier} disabled={identifiers.length >= 5}>
             <Plus className="w-4 h-4" />
             Add
           </Button>
-          <Button size="md" onClick={compare} disabled={identifiers.length === 0 || loading}>
+          <Button size="md" className="w-full sm:w-auto" onClick={compare} disabled={identifiers.length === 0 || loading}>
             <Scale className="w-4 h-4" />
             {loading ? "Comparing…" : "Compare"}
           </Button>
@@ -162,7 +162,7 @@ export default function FacultyComparePage() {
             <div className="px-gutter-lg py-4 border-b border-light-outline-subtle">
               <h2 className="font-title text-title-lg text-light-on-surface">Performance</h2>
             </div>
-            <div className="overflow-x-auto">
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-light-surface-subtle border-b border-light-outline-subtle">
@@ -195,6 +195,32 @@ export default function FacultyComparePage() {
                 </tbody>
               </table>
             </div>
+            <div className="divide-y divide-light-outline-subtle md:hidden">
+              {snapshots.map((s) => (
+                <div key={s.student_identifier || "unknown"} className="flex flex-col gap-3 p-gutter-md">
+                  <span className="font-label text-label-md text-light-primary break-words">
+                    {s.student_identifier || "Unknown"}
+                  </span>
+                  <dl className="flex flex-col gap-2">
+                    {METRICS.map((m) => {
+                      const value = m.value(s);
+                      return (
+                        <div key={m.label} className="flex items-start justify-between gap-3">
+                          <dt className="font-body text-body-sm text-light-on-surface-muted min-w-0 break-words">{m.label}</dt>
+                          <dd className="shrink-0 text-right">
+                            {value === "Insufficient evidence" ? (
+                              <Badge variant="neutral">{value}</Badge>
+                            ) : (
+                              <span className="font-body text-body-md text-light-on-surface tabular-nums">{value}</span>
+                            )}
+                          </dd>
+                        </div>
+                      );
+                    })}
+                  </dl>
+                </div>
+              ))}
+            </div>
           </section>
 
           <section className="bg-light-surface border border-light-outline-subtle rounded-md overflow-hidden shadow-sm">
@@ -209,39 +235,67 @@ export default function FacultyComparePage() {
                 No viva evidence for the compared students yet.
               </p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="bg-light-surface-subtle border-b border-light-outline-subtle">
-                      <th scope="col" className="px-gutter-lg py-3 font-label text-label-md text-light-on-surface-muted">Concept</th>
-                      {snapshots.map((s) => (
-                        <th key={s.student_identifier || "unknown"} scope="col" className="px-gutter-lg py-3 font-label text-label-md text-light-on-surface">
-                          {s.student_identifier || "Unknown"}
-                        </th>
+              <>
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-light-surface-subtle border-b border-light-outline-subtle">
+                        <th scope="col" className="px-gutter-lg py-3 font-label text-label-md text-light-on-surface-muted">Concept</th>
+                        {snapshots.map((s) => (
+                          <th key={s.student_identifier || "unknown"} scope="col" className="px-gutter-lg py-3 font-label text-label-md text-light-on-surface">
+                            {s.student_identifier || "Unknown"}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-light-outline-subtle">
+                      {concepts.map((concept) => (
+                        <tr key={concept}>
+                          <td className="px-gutter-lg py-3 font-body text-body-md text-light-on-surface">{concept}</td>
+                          {snapshots.map((s) => {
+                            const mastery = masteryFor(s, concept);
+                            return (
+                              <td key={s.student_identifier || "unknown"} className="px-gutter-lg py-3">
+                                {mastery ? (
+                                  <Badge variant={masteryVariant(mastery)}>{mastery}</Badge>
+                                ) : (
+                                  <span className="font-body text-body-sm text-light-on-surface-subtle">—</span>
+                                )}
+                              </td>
+                            );
+                          })}
+                        </tr>
                       ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-light-outline-subtle">
-                    {concepts.map((concept) => (
-                      <tr key={concept}>
-                        <td className="px-gutter-lg py-3 font-body text-body-md text-light-on-surface">{concept}</td>
-                        {snapshots.map((s) => {
+                    </tbody>
+                  </table>
+                </div>
+                <div className="divide-y divide-light-outline-subtle md:hidden">
+                  {snapshots.map((s) => (
+                    <div key={s.student_identifier || "unknown"} className="flex flex-col gap-3 p-gutter-md">
+                      <span className="font-label text-label-md text-light-primary break-words">
+                        {s.student_identifier || "Unknown"}
+                      </span>
+                      <dl className="flex flex-col gap-2">
+                        {concepts.map((concept) => {
                           const mastery = masteryFor(s, concept);
                           return (
-                            <td key={s.student_identifier || "unknown"} className="px-gutter-lg py-3">
-                              {mastery ? (
-                                <Badge variant={masteryVariant(mastery)}>{mastery}</Badge>
-                              ) : (
-                                <span className="font-body text-body-sm text-light-on-surface-subtle">—</span>
-                              )}
-                            </td>
+                            <div key={concept} className="flex items-start justify-between gap-3">
+                              <dt className="font-body text-body-sm text-light-on-surface-muted min-w-0 break-words">{concept}</dt>
+                              <dd className="shrink-0">
+                                {mastery ? (
+                                  <Badge variant={masteryVariant(mastery)}>{mastery}</Badge>
+                                ) : (
+                                  <span className="font-body text-body-sm text-light-on-surface-subtle">—</span>
+                                )}
+                              </dd>
+                            </div>
                           );
                         })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                      </dl>
+                    </div>
+                  ))}
+                </div>
+              </>
             )}
           </section>
         </>

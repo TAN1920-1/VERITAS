@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { usePathname, useRouter } from "next/navigation";
@@ -22,6 +22,7 @@ import {
   PlusSquare,
   Scale,
   ScrollText,
+  Search,
   Sun,
   Upload,
   UserRound,
@@ -30,6 +31,7 @@ import {
 } from "lucide-react";
 import { useAuth, homePathForRole } from "@/components/auth-context";
 import { GlobalSearch, NotificationBell } from "@/components/header-actions";
+import { useTheme } from "@/components/use-theme";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/lib/types";
 
@@ -93,26 +95,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const { theme, toggleTheme } = useTheme();
   const reducedMotion = useReducedMotion();
-
-  useEffect(() => {
-    const saved = window.localStorage.getItem("veritas.theme");
-    const next = saved === "dark" || saved === "light"
-      ? saved
-      : window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-    setTheme(next);
-    document.documentElement.classList.toggle("dark", next === "dark");
-    document.documentElement.dataset.theme = next;
-  }, []);
-
-  const toggleTheme = () => {
-    const next = theme === "dark" ? "light" : "dark";
-    setTheme(next);
-    document.documentElement.classList.toggle("dark", next === "dark");
-    document.documentElement.dataset.theme = next;
-    window.localStorage.setItem("veritas.theme", next);
-  };
+  const drawerRef = useRef<HTMLDivElement>(null);
 
   const isPublicRoute = PUBLIC_ROUTES.includes(pathname);
 
@@ -126,6 +112,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       router.replace(homePathForRole(user.role));
     }
   }, [loading, user, isPublicRoute, pathname, router]);
+
+  // The mobile drawer is a modal surface: lock background scroll while it is
+  // open, restore on close/unmount, and make Escape dismiss it.
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    // Move focus into the panel so keyboard/AT users land inside the dialog.
+    drawerRef.current?.focus();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [mobileOpen]);
+
+  // Any navigation (link tap, back/forward, programmatic) closes the overlays.
+  useEffect(() => {
+    setMobileOpen(false);
+    setMobileSearchOpen(false);
+  }, [pathname]);
 
   const handleSignOut = async () => {
     await logout();
@@ -200,13 +210,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const sidebar = (
-    <aside className="flex flex-col justify-between p-gutter-md bg-light-surface border-r border-light-outline-subtle h-full">
+    <aside className="flex h-full flex-col justify-between gap-gutter-lg overflow-y-auto border-r border-light-outline-subtle bg-light-surface p-gutter-md">
       <div className="flex flex-col gap-gutter-lg">
         <div className="flex items-center gap-3 px-2 py-1">
           <div className="w-9 h-9 rounded bg-brand-indigo flex items-center justify-center shadow-sm shrink-0">
             <VeritasMark className="w-5 h-5" />
           </div>
-          <div className="flex flex-col">
+          <div className="flex flex-col min-w-0">
             <span className="font-headline text-title-lg tracking-tight text-light-on-surface">
               VERITAS
             </span>
@@ -214,6 +224,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {isAdmin ? "Admin Console" : isPrivileged ? "Faculty Console" : "Student Portal"}
             </span>
           </div>
+          <button
+            type="button"
+            aria-label="Close menu"
+            onClick={() => setMobileOpen(false)}
+            className="lg:hidden ml-auto inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-light-outline-subtle text-light-on-surface-muted hover:text-light-on-surface"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
         </div>
 
         <nav
@@ -232,58 +250,71 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 href={item.href}
                 onClick={() => setMobileOpen(false)}
                 className={cn(
-                  "flex items-center gap-3 px-3 py-2.5 rounded font-label text-label-md transition-colors duration-state-change",
+                  "flex items-center gap-3 rounded px-3 py-2.5 font-label text-label-md transition-colors duration-state-change",
                   active
                     ? "bg-primary-tint text-light-primary"
                     : "text-light-on-surface-muted hover:bg-light-surface-subtle hover:text-light-on-surface"
                 )}
               >
-                <Icon className="w-4 h-4" aria-hidden="true" />
-                <span>{item.label}</span>
+                <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">{item.label}</span>
               </Link>
             );
           })}
         </nav>
       </div>
 
-      <div
-        className={cn(
-          "border rounded-md p-gutter-md flex flex-col gap-1.5",
-          isAdmin
-            ? "bg-primary-tint/40 border-light-outline-subtle"
-            : isPrivileged
-              ? "bg-warning-tint border-light-warning-container"
-              : "bg-light-surface-subtle border-light-outline-subtle"
-        )}
-      >
-        {isAdmin ? (
-          <>
-            <span className="font-label text-label-sm text-light-primary">
-              INSTITUTION MANAGEMENT
-            </span>
-            <span className="font-body text-body-sm text-light-on-surface-muted">
-              Manage accounts, invitations, analytics and platform health. Assignment authoring belongs to teachers.
-            </span>
-          </>
-        ) : isPrivileged ? (
-          <>
-            <span className="font-label text-label-sm text-light-on-warning-container">
-              HUMAN-IN-THE-LOOP
-            </span>
-            <span className="font-body text-body-sm text-light-on-warning-container">
-              AI scores remain provisional until approved by faculty.
-            </span>
-          </>
-        ) : (
-          <>
-            <span className="font-label text-label-sm text-light-on-surface-subtle">
-              SIGNED IN
-            </span>
-            <span className="font-body text-body-sm text-light-on-surface-muted">
-              {user.email}
-            </span>
-          </>
-        )}
+      <div className="flex flex-col gap-gutter-md">
+        <div
+          className={cn(
+            "border rounded-md p-gutter-md flex flex-col gap-1.5",
+            isAdmin
+              ? "bg-primary-tint/40 border-light-outline-subtle"
+              : isPrivileged
+                ? "bg-warning-tint border-light-warning-container"
+                : "bg-light-surface-subtle border-light-outline-subtle"
+          )}
+        >
+          {isAdmin ? (
+            <>
+              <span className="font-label text-label-sm text-light-primary">
+                INSTITUTION MANAGEMENT
+              </span>
+              <span className="font-body text-body-sm text-light-on-surface-muted">
+                Manage accounts, invitations, analytics and platform health. Assignment authoring belongs to teachers.
+              </span>
+            </>
+          ) : isPrivileged ? (
+            <>
+              <span className="font-label text-label-sm text-light-on-warning-container">
+                HUMAN-IN-THE-LOOP
+              </span>
+              <span className="font-body text-body-sm text-light-on-warning-container">
+                AI scores remain provisional until approved by faculty.
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="font-label text-label-sm text-light-on-surface-subtle">
+                SIGNED IN
+              </span>
+              <span className="font-body text-body-sm text-light-on-surface-muted break-words">
+                {user.email}
+              </span>
+            </>
+          )}
+        </div>
+
+        {/* Sign-out lives in the top bar from `sm` up; on the narrowest phones it
+            is relocated here so the utility bar never overflows. */}
+        <button
+          type="button"
+          onClick={handleSignOut}
+          className="sm:hidden inline-flex items-center justify-center gap-2 rounded border border-light-outline-subtle bg-light-surface px-3 py-2.5 font-label text-label-md text-light-on-surface-muted transition-colors hover:bg-light-surface-subtle hover:text-light-on-surface"
+        >
+          <LogOut className="h-4 w-4" aria-hidden="true" />
+          Sign out
+        </button>
       </div>
     </aside>
   );
@@ -297,14 +328,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <AnimatePresence>
         {mobileOpen && (
           <motion.div
-            className="lg:hidden fixed inset-0 z-40 flex"
+            className="lg:hidden fixed inset-0 z-50 flex"
             initial={reducedMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={reducedMotion ? undefined : { opacity: 0 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
           >
             <motion.div
-              className="w-64 h-full"
+              ref={drawerRef}
+              tabIndex={-1}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Navigation"
+              className="h-full w-72 max-w-[85vw] outline-none"
+              style={{ paddingTop: "var(--safe-top)", paddingLeft: "var(--safe-left)", paddingBottom: "var(--safe-bottom)" }}
               initial={reducedMotion ? false : { x: -24 }}
               animate={{ x: 0 }}
               exit={reducedMotion ? undefined : { x: -24 }}
@@ -315,7 +352,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               aria-label="Close menu"
-              className="flex-1 bg-light-on-background/30 backdrop-blur-sm"
+              tabIndex={-1}
+              className="flex-1 bg-light-on-background/40 backdrop-blur-sm"
               onClick={() => setMobileOpen(false)}
             />
           </motion.div>
@@ -324,72 +362,113 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top utility bar */}
-        <header className="h-16 bg-light-surface border-b border-light-outline-subtle px-gutter-lg flex items-center justify-between gap-gutter-md sticky top-0 z-30">
-          <div className="flex items-center gap-gutter-md flex-1 max-w-md">
-            <button
-              type="button"
-              aria-label="Open menu"
-              onClick={() => setMobileOpen((v) => !v)}
-              className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-subtle text-light-on-surface-muted"
-            >
-              {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
-            </button>
-            <GlobalSearch isPrivileged={isPrivileged} isAdmin={isAdmin} />
-          </div>
-
-          <div className="flex items-center gap-gutter-sm sm:gap-gutter-md">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-              aria-pressed={theme === "dark"}
-              title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-              className="inline-flex h-9 items-center gap-1.5 rounded border border-light-outline-subtle bg-light-surface px-2 text-light-on-surface-muted transition-colors hover:bg-light-surface-subtle hover:text-light-on-surface"
-            >
-              {theme === "dark" ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
-              <span className="hidden md:inline font-label text-label-sm">{theme === "dark" ? "Light" : "Dark"}</span>
-            </button>
-            <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full bg-primary-tint text-light-primary font-label text-label-sm">
-              {user.role === "student" ? "Student" : user.role === "admin" ? "Admin" : "Faculty"}
-            </span>
-
-            {!isAdmin && <NotificationBell isPrivileged={isPrivileged} />}
-
-            <div className="flex items-center gap-2.5 pl-gutter-sm border-l border-light-outline-subtle">
-              <Link
-                href="/account"
-                className="flex items-center gap-2.5 rounded hover:bg-light-surface-subtle px-1.5 py-1 transition-colors duration-state-change"
-              >
-                <div
-                  className={cn(
-                    "w-8 h-8 rounded-full flex items-center justify-center font-label text-label-md",
-                    identity.avatar
-                  )}
-                >
-                  {identity.initials}
-                </div>
-                <div className="hidden sm:flex flex-col">
-                  <span className="font-title text-title-md text-light-on-surface leading-tight">
-                    {identity.name}
-                  </span>
-                  <span className="font-body text-body-sm text-light-on-surface-subtle leading-tight">
-                    {identity.subtitle}
-                  </span>
-                </div>
-              </Link>
+        <header className="sticky top-0 z-30 border-b border-light-outline-subtle bg-light-surface/95 backdrop-blur supports-[backdrop-filter]:bg-light-surface/80">
+          <div
+            className="flex h-16 items-center justify-between gap-gutter-sm px-gutter-md sm:gap-gutter-md sm:px-gutter-lg"
+            style={{ paddingTop: "var(--safe-top)" }}
+          >
+            <div className="flex min-w-0 flex-1 items-center gap-gutter-sm sm:gap-gutter-md lg:max-w-md">
               <button
                 type="button"
-                onClick={handleSignOut}
-                aria-label="Sign out"
-                className="inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-subtle bg-light-surface text-light-on-surface-muted hover:text-light-on-surface transition-colors duration-state-change"
+                aria-label="Open navigation menu"
+                aria-expanded={mobileOpen}
+                onClick={() => setMobileOpen(true)}
+                className="lg:hidden inline-flex h-9 w-9 shrink-0 items-center justify-center rounded border border-light-outline-subtle text-light-on-surface-muted transition-colors hover:text-light-on-surface"
               >
-                <LogOut className="w-4 h-4" />
+                <Menu className="w-4 h-4" aria-hidden="true" />
               </button>
+              <Link
+                href={homePathForRole(user.role)}
+                className="lg:hidden flex shrink-0 items-center gap-2"
+                aria-label="VERITAS home"
+              >
+                <span className="flex h-8 w-8 items-center justify-center rounded bg-brand-indigo shadow-sm">
+                  <VeritasMark className="h-4 w-4" />
+                </span>
+              </Link>
+              <div className="hidden min-w-0 flex-1 md:flex">
+                <GlobalSearch isPrivileged={isPrivileged} isAdmin={isAdmin} />
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-gutter-md">
+              <button
+                type="button"
+                aria-label={mobileSearchOpen ? "Close search" : "Open search"}
+                aria-expanded={mobileSearchOpen}
+                onClick={() => setMobileSearchOpen((v) => !v)}
+                className="md:hidden inline-flex h-9 w-9 items-center justify-center rounded border border-light-outline-subtle text-light-on-surface-muted transition-colors hover:text-light-on-surface"
+              >
+                {mobileSearchOpen ? <X className="h-4 w-4" aria-hidden="true" /> : <Search className="h-4 w-4" aria-hidden="true" />}
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+                aria-pressed={theme === "dark"}
+                title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+                className="inline-flex h-9 items-center gap-1.5 rounded border border-light-outline-subtle bg-light-surface px-2 text-light-on-surface-muted transition-colors hover:bg-light-surface-subtle hover:text-light-on-surface"
+              >
+                {theme === "dark" ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
+                <span className="hidden md:inline font-label text-label-sm">{theme === "dark" ? "Light" : "Dark"}</span>
+              </button>
+              <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full bg-primary-tint text-light-primary font-label text-label-sm">
+                {user.role === "student" ? "Student" : user.role === "admin" ? "Admin" : "Faculty"}
+              </span>
+
+              {!isAdmin && <NotificationBell isPrivileged={isPrivileged} />}
+
+              <div className="flex items-center gap-2.5 pl-gutter-sm border-l border-light-outline-subtle">
+                <Link
+                  href="/account"
+                  className="flex items-center gap-2.5 rounded px-1 py-1 transition-colors duration-state-change hover:bg-light-surface-subtle"
+                >
+                  <div
+                    className={cn(
+                      "w-8 h-8 rounded-full flex items-center justify-center font-label text-label-md shrink-0",
+                      identity.avatar
+                    )}
+                  >
+                    {identity.initials}
+                  </div>
+                  <div className="hidden sm:flex flex-col">
+                    <span className="font-title text-title-md text-light-on-surface leading-tight">
+                      {identity.name}
+                    </span>
+                    <span className="font-body text-body-sm text-light-on-surface-subtle leading-tight">
+                      {identity.subtitle}
+                    </span>
+                  </div>
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  aria-label="Sign out"
+                  className="hidden sm:inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-subtle bg-light-surface text-light-on-surface-muted hover:text-light-on-surface transition-colors duration-state-change"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+              </div>
             </div>
           </div>
+
+          {/* Mobile search row — the desktop search field is hidden below `md`,
+              so it is surfaced here on demand and kept full-width and tappable. */}
+          {mobileSearchOpen && (
+            <div
+              className="md:hidden border-t border-light-outline-subtle bg-light-surface px-gutter-md pb-gutter-md pt-gutter-sm"
+              style={{ paddingLeft: "max(1rem, var(--safe-left))", paddingRight: "max(1rem, var(--safe-right))" }}
+            >
+              <GlobalSearch isPrivileged={isPrivileged} isAdmin={isAdmin} autoFocus />
+            </div>
+          )}
         </header>
 
-        <main className="flex-1 p-gutter-lg lg:p-gutter-xl">
+        <main
+          className="flex-1 p-gutter-md sm:p-gutter-lg lg:p-gutter-xl"
+          style={{ paddingBottom: "max(1.5rem, var(--safe-bottom))" }}
+        >
           <motion.div
             key={pathname}
             initial={reducedMotion ? false : { opacity: 0, y: 8 }}

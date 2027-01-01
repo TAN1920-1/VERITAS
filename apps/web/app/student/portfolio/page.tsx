@@ -174,10 +174,10 @@ export default function StudentPortfolioPage() {
                 className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm p-gutter-md rounded border border-light-outline-subtle"
               >
                 <div className="flex flex-col gap-1 min-w-0">
-                  <span className="font-title text-title-md text-light-on-surface truncate">
+                  <span className="font-title text-title-md text-light-on-surface break-words">
                     {item.assessment_title || item.original_filename}
                   </span>
-                  <span className="font-body text-body-sm text-light-on-surface-subtle">
+                  <span className="font-body text-body-sm text-light-on-surface-subtle break-words">
                     {item.reviewed ? "Faculty reviewed" : "Awaiting review"}
                     {item.reviewer_note ? ` • ${item.reviewer_note}` : ""}
                   </span>

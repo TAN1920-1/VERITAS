@@ -177,17 +177,17 @@ export default function FacultyDashboardPage() {
                 : "Your review queue is clear — nice work."
             }
           />
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <Button variant="outline" size="sm" onClick={loadData} disabled={loading}>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center shrink-0">
+          <Button variant="outline" size="sm" className="w-full sm:w-auto" onClick={loadData} disabled={loading}>
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh
           </Button>
-          <Button variant="secondary" size="sm" onClick={handleSeedDemo} disabled={seeding}>
+          <Button variant="secondary" size="sm" className="w-full sm:w-auto" onClick={handleSeedDemo} disabled={seeding}>
             <Sparkles className="h-3.5 w-3.5" />
             {seeding ? "Seeding..." : "Seed Demo (A/B/C)"}
           </Button>
-          <Link href="/faculty/assessments/new">
-            <Button size="sm">
+          <Link href="/faculty/assessments/new" className="w-full sm:w-auto">
+            <Button size="sm" className="w-full sm:w-auto">
               <Plus className="h-3.5 w-3.5" />
               Create Assessment
             </Button>
@@ -285,7 +285,7 @@ export default function FacultyDashboardPage() {
                 Submission pipeline across your active assessments
               </p>
             </div>
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
               <span className="inline-flex items-center gap-1.5 font-body text-body-sm text-light-on-surface-muted">
                 <span className="w-2.5 h-2.5 rounded-full bg-brand-indigo" />
                 Reviewed
@@ -401,7 +401,7 @@ export default function FacultyDashboardPage() {
       <section id="submissions" className="flex flex-col gap-gutter-md scroll-mt-24">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
           <h2 className="font-title text-title-lg text-light-on-surface">Recent student submissions</h2>
-          <div className="flex items-center gap-gutter-md">
+          <div className="flex flex-wrap items-center gap-gutter-md">
             {!isAdmin && (
               <div className="flex items-center gap-1" role="tablist" aria-label="Review scope">
                 {([

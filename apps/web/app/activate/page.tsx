@@ -73,9 +73,12 @@ export default function ActivateAccountPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-light-background p-gutter-lg">
-      <div className="w-full max-w-md bg-light-surface border border-light-outline-subtle rounded-lg p-gutter-xl shadow-sm flex flex-col gap-gutter-lg">
-        <div className="flex flex-col gap-gutter-xs">
+    <div
+      className="min-h-screen flex items-center justify-center bg-light-background p-gutter-md sm:p-gutter-lg"
+      style={{ paddingTop: "max(1rem, var(--safe-top))", paddingBottom: "max(1rem, var(--safe-bottom))" }}
+    >
+      <div className="w-full max-w-md bg-light-surface border border-light-outline-subtle rounded-lg p-gutter-lg sm:p-gutter-xl shadow-sm flex flex-col gap-gutter-lg">
+        <div className="flex flex-col gap-1.5">
           <span className="inline-flex items-center gap-2 font-label text-label-sm text-light-primary">
             <BadgeCheck className="w-4 h-4" aria-hidden="true" />
             UNIVERSITY ACCOUNT ACTIVATION
@@ -200,13 +203,13 @@ export default function ActivateAccountPage() {
           </Button>
         </form>
 
-        <div className="pt-gutter-md border-t border-light-outline-subtle flex items-center justify-between gap-gutter-sm">
+        <div className="pt-gutter-md border-t border-light-outline-subtle flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-gutter-sm">
           <span className="font-body text-body-sm text-light-on-surface-muted">Already activated?</span>
           <Link href="/" className="font-label text-label-md text-light-primary hover:underline">
             Sign in
           </Link>
         </div>
-        <div className="flex items-center justify-between gap-gutter-sm">
+        <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-gutter-sm">
           <span className="font-body text-body-sm text-light-on-surface-muted">Enrolled student?</span>
           <Link href="/register" className="font-label text-label-md text-light-primary hover:underline">
             Create student account

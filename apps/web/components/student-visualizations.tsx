@@ -60,7 +60,7 @@ export function StudentProgressExperience({ total, completed, concepts }: { tota
       <div className="grid grid-cols-1 items-center gap-4 p-gutter-lg lg:grid-cols-[minmax(220px,0.85fr)_minmax(0,1.3fr)]">
         <div className="relative h-64 overflow-hidden rounded-lg bg-light-surface-subtle" aria-label={total > 0 ? `${completed} of ${total} assessments completed` : "No published assessments yet"}>
           <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
-            <div className="grid h-32 w-32 place-items-center rounded-full border-[10px] border-light-outline-subtle" style={{ background: `conic-gradient(#635bff ${progress * 360}deg, transparent 0deg)` }}>
+            <div className="grid h-32 w-32 max-w-full place-items-center rounded-full border-[10px] border-light-outline-subtle" style={{ background: `conic-gradient(#635bff ${progress * 360}deg, transparent 0deg)` }}>
               <div className="grid h-24 w-24 place-items-center rounded-full bg-light-surface-subtle font-headline text-headline-md text-light-on-surface">{total > 0 ? `${Math.round(progress * 100)}%` : "—"}</div>
             </div>
             <span className="font-body text-body-sm text-light-on-surface-muted">{prefersReducedMotion ? "Static progress view" : "Progress view"}</span>
@@ -107,11 +107,11 @@ export function AssessmentPerformanceChart({ activity }: { activity: AssessmentA
       {records.length === 0 ? <p className="p-gutter-lg font-body text-body-sm text-light-on-surface-muted">No provisional marks are available yet. The chart will use marks returned by your assessment records.</p> : (
         <>
           <div className="relative h-24 border-b border-light-outline-subtle bg-light-surface-subtle" aria-hidden="true">
-            <div className="flex h-full items-end justify-between gap-1 px-gutter-lg">
+            <div className="flex h-full w-full min-w-0 items-end justify-between gap-1 px-gutter-lg">
               {records.map((item) => (
                 <motion.span
                   key={item.submission_id}
-                  className="w-full rounded-t"
+                  className="w-full min-w-0 rounded-t"
                   style={{ backgroundColor: item.reviewed ? "#35cbb7" : "#7068ff" }}
                   initial={prefersReducedMotion ? false : { height: 0 }}
                   animate={{ height: `${Math.max(8, Math.min(100, item.provisional_mark || 0))}%` }}

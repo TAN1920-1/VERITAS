@@ -141,13 +141,13 @@ export default function ManageAssessmentsPage() {
             Control the assessment lifecycle — publish, archive, set deadlines, clone or remove.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <Button variant="outline" size="sm" onClick={load} disabled={loading}>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center shrink-0">
+          <Button variant="outline" size="sm" className="w-full sm:w-auto" onClick={load} disabled={loading}>
             <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
             Refresh
           </Button>
-          <Link href="/faculty/assessments/new">
-            <Button size="sm">
+          <Link href="/faculty/assessments/new" className="w-full sm:w-auto">
+            <Button size="sm" className="w-full sm:w-auto">
               <Plus className="h-3.5 w-3.5" />
               Create Assessment
             </Button>

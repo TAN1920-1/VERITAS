@@ -42,7 +42,7 @@ function serviceIcon(key: string) {
 
 function ServiceRow({ service }: { service: ServiceHealth }) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 px-gutter-lg py-gutter-md border-b border-light-outline-subtle last:border-b-0">
+    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 px-gutter-md sm:px-gutter-lg py-gutter-md border-b border-light-outline-subtle last:border-b-0">
       <div className="flex items-start gap-3 min-w-0">
         <span className="mt-0.5 text-light-on-surface-muted shrink-0">
           {serviceIcon(service.key)}
@@ -130,9 +130,9 @@ export default function AdminSystemStatusPage() {
           role="alert"
           className="flex items-center justify-between gap-3 px-4 py-3 rounded bg-light-error-container text-light-on-error-container"
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className="font-body text-body-sm">{error}</span>
+            <span className="font-body text-body-sm break-words">{error}</span>
           </div>
           <Button variant="outline" size="sm" onClick={load}>
             Retry
@@ -143,7 +143,7 @@ export default function AdminSystemStatusPage() {
       {status && (
         <div
           className={cn(
-            "flex items-center gap-3 px-gutter-lg py-gutter-md rounded-md border",
+            "flex items-center gap-3 px-gutter-md sm:px-gutter-lg py-gutter-md rounded-md border",
             status.status === "operational"
               ? "bg-light-surface border-light-outline-subtle text-light-on-surface"
               : status.status === "degraded"
@@ -156,8 +156,8 @@ export default function AdminSystemStatusPage() {
           ) : (
             <AlertCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
           )}
-          <div className="flex-1">
-            <div className="font-title text-title-md">
+          <div className="flex-1 min-w-0">
+            <div className="font-title text-title-md break-words">
               {status.status === "operational"
                 ? "All configured services operational"
                 : status.status === "degraded"
@@ -177,13 +177,13 @@ export default function AdminSystemStatusPage() {
       )}
 
       <section className="bg-light-surface border border-light-outline-subtle rounded-md overflow-hidden shadow-sm">
-        <div className="px-gutter-lg py-gutter-md border-b border-light-outline-subtle">
+        <div className="px-gutter-md sm:px-gutter-lg py-gutter-md border-b border-light-outline-subtle">
           <h2 className="font-title text-title-lg text-light-on-surface">
             Configured Services
           </h2>
         </div>
         {loading && !status ? (
-          <div className="px-gutter-lg py-8 font-body text-body-sm text-light-on-surface-muted">
+          <div className="px-gutter-md sm:px-gutter-lg py-8 font-body text-body-sm text-light-on-surface-muted">
             Checking platform services…
           </div>
         ) : status ? (
@@ -197,13 +197,13 @@ export default function AdminSystemStatusPage() {
 
       {status?.intelligence && (
         <section className="bg-light-surface border border-light-outline-subtle rounded-md overflow-hidden shadow-sm">
-          <div className="px-gutter-lg py-gutter-md border-b border-light-outline-subtle">
+          <div className="px-gutter-md sm:px-gutter-lg py-gutter-md border-b border-light-outline-subtle">
             <h2 className="font-title text-title-lg text-light-on-surface">AI routing and quality</h2>
             <p className="font-body text-body-sm text-light-on-surface-muted mt-1">
               Aggregate provider diagnostics only. Prompts, answers, source code, and credentials are not shown.
             </p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-gutter-lg">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-gutter-md sm:p-gutter-lg">
             <div className="rounded border border-light-outline-subtle p-3">
               <div className="font-body text-body-sm text-light-on-surface-muted">Primary provider</div>
               <div className="font-label text-label-md text-light-on-surface">

@@ -285,9 +285,9 @@ export default function AdminStudentsPage() {
 
       {notice && (
         <div className="flex items-center justify-between gap-2 px-4 py-2.5 rounded bg-light-surface border border-light-tertiary text-light-on-surface">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <CheckCircle2 className="w-4 h-4 text-light-tertiary shrink-0" />
-            <span className="font-body text-body-sm">{notice}</span>
+            <span className="font-body text-body-sm break-words">{notice}</span>
           </div>
           <button
             type="button"
@@ -305,9 +305,9 @@ export default function AdminStudentsPage() {
           role="alert"
           className="flex items-center justify-between gap-3 px-4 py-3 rounded bg-light-error-container text-light-on-error-container"
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <AlertCircle className="w-4 h-4 shrink-0" />
-            <span className="font-body text-body-sm">{error}</span>
+            <span className="font-body text-body-sm break-words">{error}</span>
           </div>
           <Button variant="outline" size="sm" onClick={load}>
             Retry
@@ -316,7 +316,7 @@ export default function AdminStudentsPage() {
       )}
 
       {showImport && (
-        <section className="bg-light-surface border border-light-outline-subtle rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+        <section className="bg-light-surface border border-light-outline-subtle rounded-md p-gutter-md sm:p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
           <div>
             <h2 className="font-title text-title-lg text-light-on-surface">
               Bulk import students
@@ -551,18 +551,18 @@ export default function AdminStudentsPage() {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-light-surface-subtle border-b border-light-outline-subtle">
-                  <th scope="col" className="px-gutter-lg py-3 font-label text-label-md text-light-on-surface-muted">Student</th>
+                  <th scope="col" className="px-gutter-md sm:px-gutter-lg py-3 font-label text-label-md text-light-on-surface-muted">Student</th>
                   <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-light-on-surface-muted">Student no.</th>
                   <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-light-on-surface-muted">Submissions</th>
                   <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-light-on-surface-muted">Last sign-in</th>
                   <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-light-on-surface-muted">Status</th>
-                  <th scope="col" className="px-gutter-lg py-3 text-right font-label text-label-md text-light-on-surface-muted">Actions</th>
+                  <th scope="col" className="px-gutter-md sm:px-gutter-lg py-3 text-right font-label text-label-md text-light-on-surface-muted">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-light-outline-subtle">
                 {paginatedStudents.map((s) => (
                   <tr key={s.id} className="hover:bg-light-surface-subtle/50 transition-colors">
-                    <td className="px-gutter-lg py-3.5">
+                    <td className="px-gutter-md sm:px-gutter-lg py-3.5">
                       <span className="font-body text-body-md font-medium text-light-on-surface block">
                         {s.name}
                       </span>
@@ -584,7 +584,7 @@ export default function AdminStudentsPage() {
                         {s.status}
                       </Badge>
                     </td>
-                    <td className="px-gutter-lg py-3.5 text-right">
+                    <td className="px-gutter-md sm:px-gutter-lg py-3.5 text-right">
                       <div className="inline-flex items-center gap-2">
                         <Button variant="outline" size="sm" onClick={() => openDetail(s)}>
                           <Eye className="h-3.5 w-3.5" />
@@ -621,7 +621,7 @@ export default function AdminStudentsPage() {
       </div>
 
       {/* Pagination */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <span className="font-body text-body-sm text-light-on-surface-subtle">
           Showing {paginatedStudents.length} of {students.length} student
           {students.length === 1 ? "" : "s"} · Page {page + 1} of {totalPages}
@@ -656,14 +656,14 @@ export default function AdminStudentsPage() {
           aria-modal="true"
           aria-label="Student account details"
         >
-          <div className="w-full max-w-2xl max-h-[85vh] overflow-y-auto bg-light-surface border border-light-outline-subtle rounded-lg shadow-xl p-gutter-lg flex flex-col gap-gutter-md animate-pop-in">
+          <div className="w-full max-w-2xl max-h-[85vh] overflow-y-auto bg-light-surface border border-light-outline-subtle rounded-lg shadow-xl p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-md animate-pop-in">
             <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="font-title text-title-lg text-light-on-surface">
+              <div className="min-w-0">
+                <h2 className="font-title text-title-lg text-light-on-surface break-words">
                   {detail?.name || "Student Details"}
                 </h2>
                 {detail && (
-                  <p className="font-body text-body-sm text-light-on-surface-muted">
+                  <p className="font-body text-body-sm text-light-on-surface-muted break-words">
                     {detail.email} · {detail.student_number || "No student number"}
                   </p>
                 )}

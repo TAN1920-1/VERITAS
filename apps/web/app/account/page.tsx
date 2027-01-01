@@ -210,7 +210,7 @@ export default function AccountPage() {
       </div>
 
       {/* Profile hero — identity at a glance */}
-      <div className="bg-light-surface border border-light-outline-subtle rounded-md p-gutter-lg shadow-sm flex flex-col sm:flex-row items-center sm:items-start gap-gutter-lg">
+      <div className="flex flex-col items-center gap-gutter-md rounded-md border border-light-outline-subtle bg-light-surface p-gutter-md shadow-sm sm:flex-row sm:items-start sm:gap-gutter-lg sm:p-gutter-lg">
         <RoleAvatar
           role={user.role === "student" ? "student" : "faculty"}
           name={user.name}

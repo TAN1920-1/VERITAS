@@ -194,9 +194,9 @@ export default function AdminInvitationsPage() {
 
       {notice && (
         <div className="flex items-center justify-between gap-2 px-4 py-2.5 rounded bg-light-surface border border-light-tertiary text-light-on-surface">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <CheckCircle2 className="w-4 h-4 text-light-tertiary shrink-0" />
-            <span className="font-body text-body-sm">{notice}</span>
+            <span className="font-body text-body-sm break-words">{notice}</span>
           </div>
           <button
             type="button"
@@ -212,7 +212,7 @@ export default function AdminInvitationsPage() {
       {/* Issue One-Time Invitation */}
       <form
         onSubmit={handleCreate}
-        className="bg-light-surface border border-light-outline-subtle rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md"
+        className="bg-light-surface border border-light-outline-subtle rounded-md p-gutter-md sm:p-gutter-lg shadow-sm flex flex-col gap-gutter-md"
       >
         <div>
           <h2 className="font-title text-title-lg text-light-on-surface flex items-center gap-2">
@@ -316,9 +316,9 @@ export default function AdminInvitationsPage() {
 
       {error && (
         <div role="alert" className="flex items-center justify-between gap-3 px-4 py-3 rounded bg-light-error-container text-light-on-error-container">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <AlertCircle className="w-4 h-4 shrink-0" />
-            <span className="font-body text-body-sm">{error}</span>
+            <span className="font-body text-body-sm break-words">{error}</span>
           </div>
           <Button variant="outline" size="sm" onClick={load}>
             Retry
@@ -452,7 +452,7 @@ export default function AdminInvitationsPage() {
         )}
       </div>
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <span className="font-body text-body-sm text-light-on-surface-subtle">
           Showing {paginated.length} of {filtered.length} invitation
           {filtered.length === 1 ? "" : "s"} · Page {page + 1} of {totalPages}

@@ -17,7 +17,7 @@ export function SubmissionNav({ submissionId }: { submissionId: string }) {
   ];
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-light-outline-subtle pb-3 mb-6">
+    <div className="mb-6 flex items-center gap-2 overflow-x-auto border-b border-light-outline-subtle pb-3">
       {tabs.map((tab) => {
         const Icon = tab.icon;
         const active = pathname === tab.href;
@@ -26,13 +26,13 @@ export function SubmissionNav({ submissionId }: { submissionId: string }) {
             key={tab.href}
             href={tab.href}
             className={cn(
-              "inline-flex items-center gap-2 rounded px-3 py-1.5 font-label text-label-md transition-colors duration-state-change",
+              "inline-flex min-h-[40px] shrink-0 items-center gap-2 whitespace-nowrap rounded px-3 py-2.5 font-label text-label-md transition-colors duration-state-change",
               active
                 ? "bg-primary-tint text-light-primary"
                 : "text-light-on-surface-muted hover:bg-light-surface-subtle hover:text-light-on-surface"
             )}
           >
-            <Icon className="h-4 w-4" />
+            <Icon className="h-4 w-4 shrink-0" />
             <span>{tab.label}</span>
           </Link>
         );

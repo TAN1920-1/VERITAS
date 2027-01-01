@@ -243,7 +243,7 @@ export default function VivaPage() {
             </div>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {session &&
             (() => {
               const meta = intelligenceMeta(
@@ -396,7 +396,7 @@ export default function VivaPage() {
                         key={q.id}
                         className="space-y-2 border-b border-light-outline-subtle pb-4 last:border-0"
                       >
-                        <div className="space-y-1.5 rounded-md border border-light-secondary-container bg-light-secondary-container/40 p-3">
+                        <div className="space-y-1.5 rounded-md border border-light-secondary-container bg-secondary-tint p-3">
                           <div className="flex flex-wrap items-center gap-2">
                             <Badge variant="blue">Q{idx + 1}</Badge>
                             {q.category && (
@@ -411,26 +411,26 @@ export default function VivaPage() {
                               L{q.source_pointer.start_line}–L{q.source_pointer.end_line}
                             </Badge>
                           </div>
-                          <p className="font-body text-body-md text-light-on-surface">
+                          <p className="break-words font-body text-body-md text-light-on-surface">
                             {q.question_text}
                           </p>
                         </div>
 
                         {qAnswers.map((ans, aIdx) => (
                           <div key={aIdx} className="space-y-2 pl-4">
-                            <div className="rounded-md border border-light-outline-subtle bg-light-surface-subtle p-3 font-body text-body-md text-light-on-surface">
+                            <div className="break-words rounded-md border border-light-outline-subtle bg-light-surface-subtle p-3 font-body text-body-md text-light-on-surface">
                               <div className="mb-1 font-label text-label-sm text-light-on-surface-subtle">
                                 {ans.is_followup ? "Follow-up Answer" : "Your Answer"}
                               </div>
                               {ans.answer_text}
                             </div>
                             {ans.assessment_note && (
-                              <div className="px-1 font-body text-body-sm italic text-light-on-surface-subtle">
+                              <div className="break-words px-1 font-body text-body-sm italic text-light-on-surface-subtle">
                                 Examiner note: {ans.assessment_note}
                               </div>
                             )}
                             {aIdx === 0 && qFollowup && (
-                              <div className="rounded-md border border-light-warning-container bg-light-warning-container/60 p-3 font-body text-body-md text-light-on-warning-container">
+                              <div className="break-words rounded-md border border-light-warning-container bg-warning-tint/40 p-3 font-body text-body-md text-light-on-warning-container">
                                 <div className="mb-1 font-label text-label-sm text-light-warning">
                                   Adaptive Follow-up Question
                                 </div>

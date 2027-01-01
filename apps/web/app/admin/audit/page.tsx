@@ -97,9 +97,9 @@ export default function AdminAuditLogPage() {
           role="alert"
           className="flex items-center justify-between gap-3 px-4 py-3 rounded bg-light-error-container text-light-on-error-container"
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className="font-body text-body-sm">{error}</span>
+            <span className="font-body text-body-sm break-words">{error}</span>
           </div>
           <Button variant="outline" size="sm" onClick={load}>
             Retry
@@ -189,7 +189,7 @@ export default function AdminAuditLogPage() {
         )}
       </div>
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <span className="font-body text-body-sm text-light-on-surface-subtle">
           Page {page + 1} · Showing {entries.length} entr{entries.length === 1 ? "y" : "ies"}
         </span>

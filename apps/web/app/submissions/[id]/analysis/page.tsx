@@ -81,7 +81,7 @@ export default function CodeAnalysisPage() {
             {submission?.original_filename} &bull; {submission?.student_identifier}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {llmSource === "demo_cache" && <Badge variant="violet">Demo Cache</Badge>}
           <Button onClick={handleAnalyze} disabled={analyzing}>
             <Play className="h-3.5 w-3.5" />
@@ -123,7 +123,7 @@ export default function CodeAnalysisPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="font-body text-body-md leading-relaxed text-light-on-surface">
+            <p className="break-words font-body text-body-md leading-relaxed text-light-on-surface">
               {submission.ai_summary}
             </p>
           </CardContent>
@@ -135,7 +135,7 @@ export default function CodeAnalysisPage() {
         <Card>
           <CardHeader>
             <CardTitle>Submitted Python Code</CardTitle>
-            <CardDescription>
+            <CardDescription className="break-words">
               Written explanation: &ldquo;{submission?.explanation}&rdquo;
             </CardDescription>
           </CardHeader>
@@ -177,12 +177,12 @@ export default function CodeAnalysisPage() {
                       {ast.functions.map((f) => (
                         <div
                           key={`${f.name}-${f.start_line}`}
-                          className="flex items-center justify-between rounded border border-light-outline-subtle bg-light-surface-subtle px-3 py-1.5 font-mono text-mono-sm"
+                          className="flex items-center justify-between gap-2 rounded border border-light-outline-subtle bg-light-surface-subtle px-3 py-1.5 font-mono text-mono-sm"
                         >
-                          <span className="text-light-secondary">
+                          <span className="min-w-0 break-words text-light-secondary">
                             def {f.name}({f.parameters.join(", ")})
                           </span>
-                          <span className="text-light-on-surface-subtle">
+                          <span className="shrink-0 text-light-on-surface-subtle">
                             L{f.start_line}–L{f.end_line}
                           </span>
                         </div>
@@ -195,7 +195,7 @@ export default function CodeAnalysisPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
                       <div className="mb-1 font-label text-label-md text-light-on-surface-muted">
                         Classes ({ast.classes.length})
@@ -219,7 +219,7 @@ export default function CodeAnalysisPage() {
                       </div>
                       {ast.imports.length > 0 ? (
                         ast.imports.map((imp) => (
-                          <Badge key={imp} variant="neutral" className="mb-1 mr-1 font-mono">
+                          <Badge key={imp} variant="neutral" className="mb-1 mr-1 max-w-full whitespace-normal break-words font-mono">
                             {imp}
                           </Badge>
                         ))
@@ -271,13 +271,13 @@ export default function CodeAnalysisPage() {
                     key={idx}
                     className="space-y-1 rounded-md border border-light-outline-subtle bg-light-surface-subtle p-3"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-title text-title-md text-light-primary">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="min-w-0 break-words font-title text-title-md text-light-primary">
                         {c.name}
                       </span>
                       {c.line_range && <Badge variant="blue">Lines {c.line_range}</Badge>}
                     </div>
-                    <p className="font-body text-body-sm text-light-on-surface-muted">
+                    <p className="break-words font-body text-body-sm text-light-on-surface-muted">
                       {c.explanation}
                     </p>
                     {c.functions?.length > 0 && (

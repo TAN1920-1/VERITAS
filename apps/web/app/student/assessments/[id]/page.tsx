@@ -415,7 +415,7 @@ export default function AssessmentPreviewPage() {
         </div>
 
         <div>
-          <Button size="lg" onClick={start} disabled={starting}>
+          <Button size="lg" onClick={start} disabled={starting} className="w-full sm:w-auto">
             <Play className="h-4 w-4" aria-hidden="true" />
             {starting ? "Opening workspace…" : hasActive ? "Resume Assessment" : "Start Assessment"}
           </Button>
@@ -484,8 +484,8 @@ export default function AssessmentPreviewPage() {
       </section>
 
       <div className="sticky bottom-4 z-10 flex justify-end">
-        <div className="rounded-md border border-light-outline-subtle bg-light-surface p-2 shadow-lg">
-          <Button size="lg" onClick={start} disabled={starting}>
+        <div className="w-full rounded-md border border-light-outline-subtle bg-light-surface p-2 shadow-lg sm:w-auto">
+          <Button size="lg" onClick={start} disabled={starting} className="w-full sm:w-auto">
             <Play className="h-4 w-4" aria-hidden="true" />
             {starting ? "Opening workspace…" : hasActive ? "Resume Assessment" : "Start Assessment"}
           </Button>

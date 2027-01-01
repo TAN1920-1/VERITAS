@@ -5,6 +5,7 @@ import { AlertCircle, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 interface ReasonConfirmModalProps {
   open: boolean;
@@ -78,17 +79,17 @@ export function ReasonConfirmModal({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reducedMotion ? undefined : { opacity: 0, y: 8, scale: 0.98 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
-            className="w-full max-w-md bg-light-surface border border-light-outline-subtle rounded-lg shadow-xl p-gutter-lg flex flex-col gap-gutter-md"
+            className="w-full max-w-md max-h-[85vh] overflow-y-auto bg-light-surface border border-light-outline-subtle rounded-lg shadow-xl p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-md"
           >
         <div className="flex items-start justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <h2
               id="reason-modal-title"
-              className="font-title text-title-lg text-light-on-surface"
+              className="font-title text-title-lg text-light-on-surface break-words"
             >
               {title}
             </h2>
-            <p className="font-body text-body-sm text-light-on-surface-muted mt-1">
+            <p className="font-body text-body-sm text-light-on-surface-muted mt-1 break-words">
               {description}
             </p>
           </div>
@@ -131,18 +132,23 @@ export function ReasonConfirmModal({
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-2 pt-1">
-          <Button type="button" variant="outline" onClick={onCancel} disabled={submitting}>
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-1">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onCancel}
+            disabled={submitting}
+            className="w-full sm:w-auto"
+          >
             Cancel
           </Button>
           <Button
             type="submit"
             disabled={submitting}
-            className={
-              confirmVariant === "danger"
-                ? "bg-light-error text-white hover:bg-light-error/90"
-                : undefined
-            }
+            className={cn(
+              "w-full sm:w-auto",
+              confirmVariant === "danger" && "bg-light-error text-white hover:bg-light-error/90"
+            )}
           >
             {submitting ? "Saving…" : confirmLabel}
           </Button>

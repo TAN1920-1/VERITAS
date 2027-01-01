@@ -15,8 +15,8 @@ import { cn } from "@/lib/utils";
  * KaTeX, which likewise escapes its own input.
  */
 
-const H = "font-headline text-light-on-surface";
-const P = "font-body text-body-md text-light-on-surface-muted leading-relaxed";
+const H = "font-headline text-light-on-surface break-words";
+const P = "font-body text-body-md text-light-on-surface-muted leading-relaxed break-words";
 
 const CLASSES = {
   h1: `mt-5 mb-2 text-headline-lg ${H}`,
@@ -33,12 +33,12 @@ const CLASSES = {
   hr: "my-4 border-light-outline-subtle",
   link: "text-light-primary underline underline-offset-2",
   codeInline:
-    "rounded bg-light-surface-subtle px-1.5 py-0.5 font-mono text-mono-sm text-light-on-surface",
-  pre: "my-3 overflow-x-auto rounded-md border border-light-outline-subtle bg-light-surface-subtle p-gutter-md",
+    "rounded bg-light-surface-subtle px-1.5 py-0.5 font-mono text-mono-sm text-light-on-surface break-words",
+  pre: "my-3 max-w-full overflow-x-auto rounded-md border border-light-outline-subtle bg-light-surface-subtle p-gutter-md",
   codeBlock: "font-mono text-mono-sm text-light-on-surface whitespace-pre",
   table: "my-3 w-full border-collapse text-left",
-  th: "border border-light-outline-subtle bg-light-surface-subtle px-3 py-2 font-label text-label-md text-light-on-surface",
-  td: "border border-light-outline-subtle px-3 py-2 font-body text-body-sm text-light-on-surface-muted",
+  th: "border border-light-outline-subtle bg-light-surface-subtle px-3 py-2 font-label text-label-md text-light-on-surface break-words",
+  td: "border border-light-outline-subtle px-3 py-2 font-body text-body-sm text-light-on-surface-muted break-words",
 } as const;
 
 function escapeHtml(text: string): string {
@@ -151,7 +151,7 @@ function renderTable(header: string, body: string[], ctx: RenderContext): string
       return `<tr>${cells}</tr>`;
     })
     .join("");
-  return `<div class="overflow-x-auto"><table class="${CLASSES.table}"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `<div class="my-3 max-w-full overflow-x-auto"><table class="${CLASSES.table}"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 function renderBlocks(markdown: string, ctx: RenderContext): string {
@@ -280,7 +280,7 @@ export function Markdown({
   if (!html) return null;
   return (
     <div
-      className={cn("md-content text-light-on-surface-muted", className)}
+      className={cn("md-content min-w-0 break-words text-light-on-surface-muted", className)}
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );

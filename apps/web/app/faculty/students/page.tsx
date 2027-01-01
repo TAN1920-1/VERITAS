@@ -152,12 +152,12 @@ export default function ManageStudentsPage() {
             Review your roster, import students in bulk, and enable or suspend accounts.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <Button variant="outline" size="sm" onClick={load} disabled={loading}>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center shrink-0">
+          <Button variant="outline" size="sm" className="w-full sm:w-auto" onClick={load} disabled={loading}>
             <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
             Refresh
           </Button>
-          <Button size="sm" onClick={() => setShowImport((v) => !v)}>
+          <Button size="sm" className="w-full sm:w-auto" onClick={() => setShowImport((v) => !v)}>
             <Upload className="h-3.5 w-3.5" />
             {showImport ? "Close Import" : "Import Students"}
           </Button>
@@ -187,8 +187,8 @@ export default function ManageStudentsPage() {
             onChange={(e) => setRosterText(e.target.value)}
             placeholder={"Ada Lovelace, ada@university.edu, S-2001\nAlan Turing, alan@university.edu, S-2002"}
           />
-          <div className="flex items-center justify-between gap-3">
-            <Button onClick={handleImport} disabled={importing}>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <Button className="w-full sm:w-auto" onClick={handleImport} disabled={importing}>
               <Upload className="h-4 w-4" />
               {importing ? "Importing…" : "Import Students"}
             </Button>
@@ -196,7 +196,7 @@ export default function ManageStudentsPage() {
 
           {importResult && (
             <div className="flex flex-col gap-3 rounded border border-light-outline-subtle p-gutter-md">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-label text-label-md text-light-tertiary">
                   {importResult.created.length} account
                   {importResult.created.length === 1 ? "" : "s"} created
@@ -255,7 +255,7 @@ export default function ManageStudentsPage() {
             setAppliedQuery(query);
           }}
         >
-          <div className="relative flex-1">
+          <div className="relative flex-1 min-w-0">
             <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-light-on-surface-subtle" />
             <Input
               className="pl-8"

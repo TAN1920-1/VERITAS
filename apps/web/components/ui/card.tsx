@@ -20,7 +20,7 @@ export function CardHeader({
   className,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("p-gutter-lg pb-3", className)} {...props} />;
+  return <div className={cn("p-gutter-md pb-3 sm:p-gutter-lg sm:pb-3", className)} {...props} />;
 }
 
 export function CardTitle({
@@ -54,5 +54,5 @@ export function CardContent({
   className,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("p-gutter-lg pt-2", className)} {...props} />;
+  return <div className={cn("p-gutter-md pt-2 sm:p-gutter-lg sm:pt-2", className)} {...props} />;
 }

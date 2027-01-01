@@ -138,7 +138,7 @@ export default function PracticalVerificationPage() {
             </div>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {task?.llm_source === "demo_cache" && <Badge variant="violet">Demo Cache</Badge>}
           {task && (
             <Button
@@ -209,13 +209,13 @@ export default function PracticalVerificationPage() {
           {/* Task Description */}
           <Card className="border-light-secondary-container">
             <CardHeader className="pb-2">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle>Practical Task</CardTitle>
                 <Badge variant="blue">{task.task_type}</Badge>
               </div>
             </CardHeader>
             <CardContent className="space-y-3">
-              <p className="font-body text-body-md leading-relaxed text-light-on-surface">
+              <p className="break-words font-body text-body-md leading-relaxed text-light-on-surface">
                 {task.task_description}
               </p>
               {task.test_summary.length > 0 && (
@@ -236,7 +236,7 @@ export default function PracticalVerificationPage() {
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             {/* Monaco Editor */}
             <Card className="overflow-hidden">
-              <CardHeader className="flex flex-row items-center justify-between pb-3">
+              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
                 <div>
                   <CardTitle>Editable Python Code</CardTitle>
                   <CardDescription>Docker: --network none, 5s timeout, 128MB RAM</CardDescription>
@@ -267,10 +267,10 @@ export default function PracticalVerificationPage() {
             <div className="space-y-4">
               <Card>
                 <CardHeader className="pb-2">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <CardTitle>Execution Output</CardTitle>
                     {latestRun && (
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         {notAutoGraded ? (
                           <Badge variant="neutral" className="gap-1">
                             <Info className="h-3 w-3" />
@@ -311,7 +311,7 @@ export default function PracticalVerificationPage() {
                         <div className="mb-1 font-label text-label-md text-light-on-surface-muted">
                           STDOUT
                         </div>
-                        <pre className="max-h-36 overflow-y-auto whitespace-pre-wrap rounded border border-light-outline-subtle bg-light-surface-subtle p-3 font-mono text-mono-sm text-light-tertiary">
+                        <pre className="max-h-36 overflow-y-auto break-words whitespace-pre-wrap rounded border border-light-outline-subtle bg-light-surface-subtle p-3 font-mono text-mono-sm text-light-tertiary">
                           {latestRun.stdout || "(empty)"}
                         </pre>
                       </div>
@@ -320,7 +320,7 @@ export default function PracticalVerificationPage() {
                           <div className="mb-1 font-label text-label-md text-light-on-surface-muted">
                             STDERR
                           </div>
-                          <pre className="max-h-36 overflow-y-auto whitespace-pre-wrap rounded border border-light-error-container bg-light-error-container/40 p-3 font-mono text-mono-sm text-light-on-error-container">
+                          <pre className="max-h-36 overflow-y-auto break-words whitespace-pre-wrap rounded border border-light-error-container bg-light-error-container/40 p-3 font-mono text-mono-sm text-light-on-error-container">
                             {latestRun.stderr}
                           </pre>
                         </div>
@@ -350,7 +350,7 @@ export default function PracticalVerificationPage() {
                     {runs.slice(0, 5).map((r) => (
                       <div
                         key={r.id}
-                        className="flex items-center justify-between border-b border-light-outline-subtle pb-1 last:border-0"
+                        className="flex items-center justify-between gap-2 border-b border-light-outline-subtle pb-1 last:border-0"
                       >
                         <span className="text-light-on-surface-muted">
                           {notAutoGraded ? "Not graded" : r.passed ? "Passed" : "Failed"} (

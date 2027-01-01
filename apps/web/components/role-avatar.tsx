@@ -33,7 +33,7 @@ function FlatAvatar({ role, animate }: { role: AvatarRole; animate: boolean }) {
   return (
     <svg
       viewBox="0 0 120 120"
-      className="h-28 w-28"
+      className="h-28 w-28 max-w-full"
       role="img"
       aria-label={`${role === "student" ? "Student" : "Teacher"} illustrated avatar`}
     >
@@ -66,11 +66,11 @@ export default function RoleAvatar({
       animate={{ opacity: 1, scale: 1, y: 0 }}
       whileHover={reducedMotion ? undefined : { scale: 1.035 }}
       transition={{ duration: reducedMotion ? 0 : 0.55, ease: "easeOut" }}
-      className="flex w-36 shrink-0 flex-col items-center gap-1.5"
+      className="flex w-36 max-w-full shrink-0 flex-col items-center gap-1.5"
     >
       <div className="relative">
         <div
-          className="relative grid h-32 w-32 place-items-center overflow-hidden rounded-full border border-light-outline-subtle bg-light-surface-subtle shadow-inner"
+          className="relative grid h-32 w-32 max-w-full place-items-center overflow-hidden rounded-full border border-light-outline-subtle bg-light-surface-subtle shadow-inner"
           aria-label={`${title} avatar for ${name}`}
         >
           <FlatAvatar role={role} animate={!reducedMotion} />

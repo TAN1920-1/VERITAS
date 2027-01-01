@@ -141,7 +141,7 @@ export default function SubmissionTimelinePage() {
                     <span className="absolute -left-[31px] flex h-6 w-6 items-center justify-center rounded-full border border-light-outline bg-light-surface">
                       <Icon className="h-3.5 w-3.5 text-light-primary" />
                     </span>
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 break-words">
                       <span className="font-title text-title-md text-light-on-surface">
                         {event.label}
                       </span>
@@ -153,7 +153,7 @@ export default function SubmissionTimelinePage() {
                       </span>
                     </div>
                     {event.detail && (
-                      <p className="font-body text-body-sm text-light-on-surface-muted">
+                      <p className="break-words font-body text-body-sm text-light-on-surface-muted">
                         {event.detail}
                       </p>
                     )}

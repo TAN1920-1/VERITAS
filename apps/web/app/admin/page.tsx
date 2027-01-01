@@ -130,9 +130,9 @@ export default function AdminOverviewPage() {
           role="alert"
           className="flex items-center justify-between gap-3 px-4 py-3 rounded bg-light-error-container text-light-on-error-container"
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className="font-body text-body-sm">{error}</span>
+            <span className="font-body text-body-sm break-words">{error}</span>
           </div>
           <Button variant="outline" size="sm" onClick={load}>
             Retry
@@ -216,7 +216,7 @@ export default function AdminOverviewPage() {
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-gutter-lg">
             <section className="lg:col-span-2 bg-light-surface border border-light-outline-subtle rounded-md overflow-hidden shadow-sm">
-              <div className="flex items-center justify-between px-gutter-lg py-gutter-md border-b border-light-outline-subtle">
+              <div className="flex items-center justify-between gap-2 px-gutter-md sm:px-gutter-lg py-gutter-md border-b border-light-outline-subtle">
                 <h2 className="font-title text-title-lg text-light-on-surface flex items-center gap-2">
                   <ScrollText className="w-4 h-4 text-light-primary" aria-hidden="true" />
                   Recent Activity
@@ -229,7 +229,7 @@ export default function AdminOverviewPage() {
                 </Link>
               </div>
               {data.recent_activity.length === 0 ? (
-                <div className="px-gutter-lg py-8 text-center font-body text-body-sm text-light-on-surface-muted">
+                <div className="px-gutter-md sm:px-gutter-lg py-8 text-center font-body text-body-sm text-light-on-surface-muted">
                   No recent account, invitation, or audit activity yet.
                 </div>
               ) : (
@@ -237,10 +237,10 @@ export default function AdminOverviewPage() {
                   {data.recent_activity.map((item, idx) => (
                     <li
                       key={`${item.kind}-${item.occurred_at}-${idx}`}
-                      className="flex items-center justify-between gap-4 px-gutter-lg py-3"
+                      className="flex items-center justify-between gap-3 px-gutter-md sm:px-gutter-lg py-3"
                     >
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
                           <Badge
                             variant={
                               item.kind === "invitation"
@@ -272,7 +272,7 @@ export default function AdminOverviewPage() {
             </section>
 
             <section className="bg-light-surface border border-light-outline-subtle rounded-md overflow-hidden shadow-sm">
-              <div className="flex items-center justify-between px-gutter-lg py-gutter-md border-b border-light-outline-subtle">
+              <div className="flex items-center justify-between gap-2 px-gutter-md sm:px-gutter-lg py-gutter-md border-b border-light-outline-subtle">
                 <h2 className="font-title text-title-lg text-light-on-surface flex items-center gap-2">
                   <Activity className="w-4 h-4 text-light-primary" aria-hidden="true" />
                   System Health
@@ -288,7 +288,7 @@ export default function AdminOverviewPage() {
                 {data.services.map((service) => (
                   <div
                     key={service.key}
-                    className="flex items-center justify-between gap-3 px-gutter-lg py-3"
+                    className="flex items-center justify-between gap-3 px-gutter-md sm:px-gutter-lg py-3"
                   >
                     <div className="min-w-0">
                       <div className="font-label text-label-md text-light-on-surface">
@@ -307,7 +307,7 @@ export default function AdminOverviewPage() {
                 ))}
               </div>
               {degradedCount > 0 && (
-                <div className="px-gutter-lg py-3 bg-warning-tint border-t border-light-warning-container font-body text-body-sm text-light-on-warning-container">
+                <div className="px-gutter-md sm:px-gutter-lg py-3 bg-warning-tint border-t border-light-warning-container font-body text-body-sm text-light-on-warning-container">
                   {degradedCount} service{degradedCount === 1 ? "" : "s"} need attention.
                 </div>
               )}

@@ -264,9 +264,9 @@ function SubmitFormContent() {
               <label className="font-label text-label-md text-light-on-surface-muted">
                 Submitting As
               </label>
-              <div className="flex h-10 w-full items-center justify-between rounded border border-light-outline bg-light-surface-subtle px-3.5 font-body text-body-md text-light-on-surface-muted">
-                <span>{user?.name ?? "Student"}</span>
-                <span className="text-body-sm text-light-on-surface-subtle">
+              <div className="flex h-10 w-full items-center justify-between gap-2 rounded border border-light-outline bg-light-surface-subtle px-3.5 font-body text-body-md text-light-on-surface-muted">
+                <span className="min-w-0 truncate">{user?.name ?? "Student"}</span>
+                <span className="min-w-0 truncate text-body-sm text-light-on-surface-subtle">
                   {user?.student_number || user?.email}
                 </span>
               </div>
@@ -340,24 +340,26 @@ function SubmitFormContent() {
 
         {file && (
           <Card className="border-light-tertiary-container">
-            <CardContent className="flex items-center justify-between p-4 font-body text-body-sm text-light-on-surface-muted">
-              <span className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-light-tertiary" />
-                Ready to submit <strong className="font-mono">{file.name}</strong>
+            <CardContent className="flex flex-col gap-2 p-4 font-body text-body-sm text-light-on-surface-muted sm:flex-row sm:items-center sm:justify-between">
+              <span className="flex min-w-0 items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-light-tertiary" />
+                <span className="min-w-0 break-words">
+                  Ready to submit <strong className="font-mono break-all">{file.name}</strong>
+                </span>
               </span>
-              <span className="flex items-center gap-1 text-light-on-surface-subtle">
-                <FileCode2 className="h-3.5 w-3.5" />
-                {selectedAssessment?.title}
+              <span className="flex min-w-0 items-center gap-1 text-light-on-surface-subtle">
+                <FileCode2 className="h-3.5 w-3.5 shrink-0" />
+                <span className="min-w-0 truncate">{selectedAssessment?.title}</span>
               </span>
             </CardContent>
           </Card>
         )}
 
-        <div className="flex justify-end gap-3">
-          <Button type="button" variant="outline" onClick={() => router.push("/student")}>
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => router.push("/student")}>
             Cancel
           </Button>
-          <Button type="submit" disabled={submitting}>
+          <Button type="submit" className="w-full sm:w-auto" disabled={submitting}>
             {submitting ? "Submitting..." : "Submit Assignment"}
           </Button>
         </div>

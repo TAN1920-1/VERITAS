@@ -329,9 +329,9 @@ export function ProctoringGuard({
         <div
           role="alertdialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-light-on-background/70 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-light-on-background/40 p-4 backdrop-blur-sm"
         >
-          <Card className="max-w-md border-light-error-container">
+          <Card className="w-full max-w-md max-h-[90vh] overflow-y-auto border-light-error-container">
             <CardContent className="space-y-4 p-6">
               <div className="flex items-center gap-3">
                 <ShieldX className="h-6 w-6 shrink-0 text-light-error" />
@@ -354,9 +354,9 @@ export function ProctoringGuard({
         <div
           role="alertdialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-light-on-background/50 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-light-on-background/40 p-4 backdrop-blur-sm"
         >
-          <Card className="max-w-md border-light-warning-container">
+          <Card className="w-full max-w-md max-h-[90vh] overflow-y-auto border-light-warning-container">
             <CardContent className="space-y-4 p-6">
               <div className="flex items-center gap-3">
                 <ShieldAlert className="h-6 w-6 shrink-0 text-light-warning" />
@@ -381,9 +381,9 @@ export function ProctoringGuard({
         <div
           role="alertdialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-light-on-background/50 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-light-on-background/40 p-4 backdrop-blur-sm"
         >
-          <Card className="max-w-md border-light-primary-container">
+          <Card className="w-full max-w-md max-h-[90vh] overflow-y-auto border-light-primary-container">
             <CardContent className="space-y-4 p-6">
               <div className="flex items-center gap-3">
                 <Maximize2 className="h-6 w-6 shrink-0 text-light-primary" />

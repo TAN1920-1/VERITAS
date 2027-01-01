@@ -449,18 +449,18 @@ export default function AssessmentWorkspacePage() {
           </>
         )}
 
-        <div className="flex gap-3">
-          <Link href={`/submissions/${results?.submission_id ?? ""}/analysis`}>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <Link href={`/submissions/${results?.submission_id ?? ""}/analysis`} className="w-full sm:w-auto">
             {results?.submission_id ? (
-              <Button>View analysis</Button>
+              <Button className="w-full sm:w-auto">View analysis</Button>
             ) : (
-              <Button variant="outline" disabled>
+              <Button variant="outline" disabled className="w-full sm:w-auto">
                 Analysis pending
               </Button>
             )}
           </Link>
-          <Link href="/student">
-            <Button variant="outline">Back to dashboard</Button>
+          <Link href="/student" className="w-full sm:w-auto">
+            <Button variant="outline" className="w-full sm:w-auto">Back to dashboard</Button>
           </Link>
         </div>
       </div>
@@ -490,7 +490,7 @@ export default function AssessmentWorkspacePage() {
           <h1 className="font-headline text-headline-md text-light-on-surface">{preview.title}</h1>
           <ProctoringNotice context="assessment" violationCount={proctoringCount} />
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <span
             className={
               "inline-flex items-center gap-2 rounded-md border px-3 py-2 font-mono text-mono-md tabular-nums " +
@@ -514,7 +514,7 @@ export default function AssessmentWorkspacePage() {
               ? "Autosave failed"
               : "Autosave on"}
           </span>
-          <Button onClick={submit} disabled={submitting}>
+          <Button onClick={submit} disabled={submitting} className="w-full sm:w-auto">
             <Send className="h-4 w-4" aria-hidden="true" />
             {submitting ? "Submitting…" : "Submit assessment"}
           </Button>
@@ -720,9 +720,9 @@ export default function AssessmentWorkspacePage() {
                     </div>
                   </CardHeader>
                   <CardContent>
-                    <div className="overflow-hidden rounded border border-light-outline-subtle">
+                    <div className="min-h-[200px] overflow-hidden rounded border border-light-outline-subtle">
                       <Editor
-                        height="240px"
+                        height="clamp(200px, 32vh, 320px)"
                         language="sql"
                         theme={editorTheme}
                         value={draft.query}
@@ -734,6 +734,7 @@ export default function AssessmentWorkspacePage() {
                           scrollBeyondLastLine: false,
                           tabSize: 2,
                           wordWrap: "on",
+                          automaticLayout: true,
                         }}
                       />
                     </div>
@@ -797,9 +798,9 @@ export default function AssessmentWorkspacePage() {
                     </div>
                   </CardHeader>
                   <CardContent className="flex flex-col gap-3">
-                    <div className="overflow-hidden rounded border border-light-outline-subtle">
+                    <div className="min-h-[320px] overflow-hidden rounded border border-light-outline-subtle">
                       <Editor
-                        height="420px"
+                        height="clamp(320px, 60vh, 560px)"
                         language={monacoId}
                         theme={editorTheme}
                         value={code}
@@ -835,7 +836,7 @@ export default function AssessmentWorkspacePage() {
               {/* Execution output */}
               {sqlResult && (
                 <Card>
-                  <CardHeader className="flex flex-row items-center justify-between">
+                  <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
                     <CardTitle>Query result</CardTitle>
                     <span className="font-body text-body-sm text-light-on-surface-subtle tabular-nums">
                       {sqlResult.row_count} row{sqlResult.row_count === 1 ? "" : "s"} ·{" "}
@@ -890,9 +891,9 @@ export default function AssessmentWorkspacePage() {
 
               {codeResult && (
                 <Card>
-                  <CardHeader className="flex flex-row items-center justify-between">
+                  <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
                     <CardTitle>Execution output</CardTitle>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       {codeResult.tests_total > 0 && (
                         <Badge variant={codeResult.passed ? "success" : "warning"}>
                           {codeResult.tests_passed}/{codeResult.tests_total} tests

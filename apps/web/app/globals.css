@@ -4,12 +4,36 @@
 
 :root {
   color-scheme: light;
+  /* Safe-area insets exposed as tokens so the shell can pad around notches and
+     home indicators without repeating env() everywhere. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /* `clip` (not `hidden`) prevents horizontal scroll without creating a scroll
+     container, so `position: sticky` chrome keeps working. */
+  overflow-x: clip;
 }
 
 body {
   background-color: #f8f9fc;
   color: #171a2b;
   font-family: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  min-height: 100vh;
+  overflow-x: clip;
+}
+
+/* Media never forces the layout wider than its container. */
+img,
+video,
+canvas {
+  max-width: 100%;
+  height: auto;
 }
 
 html[data-theme="light"] body,
@@ -39,29 +63,45 @@ html.dark body {
   color-scheme: dark;
 }
 
-/* Existing screens use semantic light-token utility names. These overrides
-   keep those components consistent when the workspace theme is switched. */
+/* The workspace was authored against the light semantic token names. These
+   overrides re-map those tokens to their dark counterparts so every screen
+   follows the active theme without per-component `dark:` utilities. */
+
+/* ---- Backgrounds: base surfaces ---- */
 html.dark [class~="bg-light-background"] { background-color: var(--theme-bg) !important; }
 html.dark [class~="bg-light-surface"] { background-color: var(--theme-surface) !important; }
 html.dark [class~="bg-light-surface/90"] { background-color: rgb(21 26 43 / 90%) !important; }
 html.dark [class~="bg-light-surface/95"] { background-color: rgb(21 26 43 / 95%) !important; }
+html.dark [class~="bg-light-surface/80"] { background-color: rgb(21 26 43 / 80%) !important; }
+html.dark [class~="bg-light-surface/60"] { background-color: rgb(21 26 43 / 60%) !important; }
 html.dark [class~="bg-light-surface-subtle"] { background-color: var(--theme-surface-subtle) !important; }
+html.dark [class~="bg-light-surface-subtle/60"] { background-color: rgb(29 36 56 / 60%) !important; }
+html.dark [class~="bg-light-surface-subtle/50"] { background-color: rgb(29 36 56 / 50%) !important; }
+html.dark [class~="bg-light-on-background/30"] { background-color: rgb(0 0 0 / 55%) !important; }
+html.dark [class~="bg-light-on-background/40"] { background-color: rgb(0 0 0 / 60%) !important; }
+
+/* ---- Backgrounds: accent tints & containers ---- */
 html.dark [class~="bg-primary-tint"] { background-color: var(--theme-primary-tint) !important; }
 html.dark [class~="bg-primary-tint/30"] { background-color: rgb(41 38 71 / 30%) !important; }
 html.dark [class~="bg-primary-tint/40"] { background-color: rgb(41 38 71 / 40%) !important; }
 html.dark [class~="bg-primary-tint/50"] { background-color: rgb(41 38 71 / 50%) !important; }
+html.dark [class~="bg-secondary-tint"] { background-color: #1b2c47 !important; }
 html.dark [class~="bg-success-tint"] { background-color: var(--theme-success-tint) !important; }
 html.dark [class~="bg-warning-tint"] { background-color: var(--theme-warning-tint) !important; }
 html.dark [class~="bg-warning-tint/40"] { background-color: rgb(56 43 27 / 40%) !important; }
 html.dark [class~="bg-error-tint"] { background-color: var(--theme-error-tint) !important; }
 html.dark [class~="bg-light-error-container"] { background-color: #462a31 !important; }
+html.dark [class~="bg-light-error-container/40"] { background-color: rgb(70 42 49 / 40%) !important; }
+html.dark [class~="bg-light-error-container/50"] { background-color: rgb(70 42 49 / 50%) !important; }
+html.dark [class~="bg-light-error-container/60"] { background-color: rgb(70 42 49 / 60%) !important; }
 html.dark [class~="bg-light-warning-container"] { background-color: #46351f !important; }
 html.dark [class~="bg-light-primary-container"] { background-color: #302b59 !important; }
 html.dark [class~="bg-light-secondary-container"] { background-color: #1e3551 !important; }
 html.dark [class~="bg-light-tertiary-container"] { background-color: #173d39 !important; }
 html.dark [class~="bg-light-tertiary-container/70"] { background-color: rgb(23 61 57 / 70%) !important; }
-html.dark [class~="text-light-on-tertiary-container"] { color: #a9f4e8 !important; }
+html.dark [class~="bg-light-tertiary"] { background-color: #2fbfae !important; }
 
+/* ---- Foreground text ---- */
 html.dark [class~="text-light-on-background"],
 html.dark [class~="text-light-on-surface"] { color: var(--theme-text) !important; }
 html.dark [class~="text-light-on-surface-muted"] { color: var(--theme-muted) !important; }
@@ -70,25 +110,51 @@ html.dark [class~="text-light-primary"] { color: #b7b2ff !important; }
 html.dark [class~="text-light-secondary"] { color: #9abaff !important; }
 html.dark [class~="text-light-tertiary"] { color: #69dfcf !important; }
 html.dark [class~="text-light-warning"] { color: #ffc46f !important; }
+html.dark [class~="text-light-error"] { color: #ffb9be !important; }
 html.dark [class~="text-light-on-warning-container"] { color: #ffe0ae !important; }
 html.dark [class~="text-light-on-error-container"] { color: #ffd7d9 !important; }
-html.dark [class~="text-light-error"] { color: #ffb9be !important; }
 html.dark [class~="text-light-on-primary-container"] { color: #e6e3ff !important; }
 html.dark [class~="text-light-on-secondary-container"] { color: #d4e5ff !important; }
+html.dark [class~="text-light-on-tertiary-container"] { color: #a9f4e8 !important; }
 
+/* ---- Borders & dividers ---- */
 html.dark [class~="border-light-outline"],
 html.dark [class~="border-light-outline-subtle"],
 html.dark [class~="border-light-warning-container"],
 html.dark [class~="border-primary-border"] { border-color: var(--theme-border) !important; }
-html.dark [class~="divide-light-outline-subtle"] > :not([hidden]) ~ :not([hidden]) { border-color: var(--theme-border) !important; }
+html.dark [class~="border-light-primary"] { border-color: #7a72e6 !important; }
+html.dark [class~="border-light-error-container"] { border-color: #7a3f47 !important; }
+html.dark [class~="border-light-error/40"] { border-color: rgb(186 26 26 / 55%) !important; }
+html.dark [class~="border-light-tertiary"] { border-color: #2f7d70 !important; }
+html.dark [class~="border-light-tertiary/40"] { border-color: rgb(20 184 166 / 45%) !important; }
+html.dark [class~="border-light-tertiary-container"] { border-color: #2f7d70 !important; }
+html.dark [class~="divide-light-outline-subtle"] > :not([hidden]) ~ :not([hidden]),
+html.dark [class~="divide-light-outline"] > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--theme-border) !important;
+}
+
+/* ---- Interactive states (hover / focus / group-hover) ---- */
 html.dark [class~="hover:bg-light-surface-subtle"]:hover { background-color: #252d43 !important; }
+html.dark [class~="hover:bg-light-surface-subtle/60"]:hover { background-color: rgb(37 45 67 / 60%) !important; }
+html.dark [class~="hover:bg-light-surface-subtle/50"]:hover { background-color: rgb(37 45 67 / 55%) !important; }
 html.dark [class~="hover:bg-light-surface"]:hover { background-color: #20263a !important; }
+html.dark [class~="hover:bg-primary-tint/40"]:hover { background-color: rgb(41 38 71 / 40%) !important; }
 html.dark [class~="hover:text-light-on-surface"]:hover { color: var(--theme-text) !important; }
+html.dark [class~="hover:text-light-primary"]:hover { color: #b7b2ff !important; }
+html.dark [class~="hover:border-light-primary"]:hover { border-color: #7a72e6 !important; }
+html.dark .group:hover [class~="group-hover:text-light-primary"] { color: #b7b2ff !important; }
+html.dark [class~="focus:ring-primary-border"]:focus { --tw-ring-color: rgb(99 91 255 / 45%) !important; }
+html.dark [class~="ring-primary-border"] { --tw-ring-color: rgb(99 91 255 / 45%) !important; }
+
+/* ---- Native form controls & misc ---- */
 html.dark input,
 html.dark select,
 html.dark textarea { color-scheme: dark; }
-html.dark input::placeholder,
-html.dark textarea::placeholder { color: #8c95ac; }
+html.dark ::placeholder { color: #8c95ac; }
+html.dark ::selection { background-color: rgb(99 91 255 / 35%); color: #f4f6ff; }
+html.dark ::-webkit-scrollbar-track { background: #12172a; }
+html.dark ::-webkit-scrollbar-thumb { background: #333b54; }
+html.dark ::-webkit-scrollbar-thumb:hover { background: #46506e; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -147,4 +213,12 @@ html.dark textarea::placeholder { color: #8c95ac; }
 
 .animate-pop-in {
   animation: veritas-pop-in 0.2s ease-out both;
+}
+
+/* Honour reduced-motion for the CSS-entry helpers above too. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in,
+  .animate-pop-in {
+    animation: none !important;
+  }
 }

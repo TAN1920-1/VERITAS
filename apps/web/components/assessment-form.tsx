@@ -479,8 +479,8 @@ export function AssessmentForm({
 
       {/* Questions */}
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <div>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
             <CardTitle>
               Questions ({questions.length})
               {questions.length > 0 && (
@@ -493,7 +493,7 @@ export function AssessmentForm({
               Each question can define its own submission type, permitted languages and tests.
             </CardDescription>
           </div>
-          <Button type="button" variant="outline" size="sm" onClick={addQuestion}>
+          <Button type="button" variant="outline" size="sm" className="w-full shrink-0 sm:w-auto" onClick={addQuestion}>
             <Plus className="h-3.5 w-3.5" />
             Add Question
           </Button>
@@ -515,18 +515,18 @@ export function AssessmentForm({
                 key={q.id}
                 className="rounded-md border border-light-outline-subtle bg-light-surface-subtle"
               >
-                <div className="flex items-center justify-between gap-3 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 p-3">
                   <button
                     type="button"
                     onClick={() => setExpanded(open ? null : q.id)}
-                    className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                    className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-left"
                   >
                     {open ? (
                       <ChevronUp className="h-4 w-4 shrink-0" />
                     ) : (
                       <ChevronDown className="h-4 w-4 shrink-0" />
                     )}
-                    <span className="truncate font-title text-title-md text-light-on-surface">
+                    <span className="min-w-0 truncate font-title text-title-md text-light-on-surface">
                       {idx + 1}. {q.title || "Untitled question"}
                     </span>
                     <Badge variant="violet">{SUBMISSION_LABEL[q.submission_type]}</Badge>
@@ -793,7 +793,7 @@ export function AssessmentForm({
                           }
                           render={(t, i) => (
                             <div className="flex flex-col gap-2">
-                              <div className="flex items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
                                 <Input
                                   className="h-8"
                                   placeholder="Test name"
@@ -874,8 +874,8 @@ export function AssessmentForm({
 
       {/* Rubric */}
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <div>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
             <CardTitle>Rubric Criteria ({criteria.length}/5)</CardTitle>
             <CardDescription>
               Define 3 to 5 criteria used to evaluate understanding evidence
@@ -894,6 +894,7 @@ export function AssessmentForm({
             type="button"
             variant="outline"
             size="sm"
+            className="w-full shrink-0 sm:w-auto"
             onClick={addCriterion}
             disabled={criteria.length >= 5}
           >
@@ -956,8 +957,8 @@ export function AssessmentForm({
         </CardContent>
       </Card>
 
-      <div className="flex justify-end">
-        <Button type="submit" disabled={submitting}>
+      <div className="flex flex-col sm:flex-row sm:justify-end">
+        <Button type="submit" className="w-full sm:w-auto" disabled={submitting}>
           {submitting ? "Saving..." : submitLabel}
         </Button>
       </div>
@@ -1088,7 +1089,7 @@ function SqlConfigEditor({
             key={i}
             className="flex flex-col gap-2 rounded border border-light-outline-subtle bg-light-surface-subtle p-3"
           >
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <Input
                 className="h-8"
                 placeholder="table name"
@@ -1107,7 +1108,7 @@ function SqlConfigEditor({
             </div>
             <div className="flex flex-col gap-2">
               {t.columns.map((c, ci) => (
-                <div key={ci} className="flex items-center gap-2">
+                <div key={ci} className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   <Input
                     className="h-8"
                     placeholder="column"

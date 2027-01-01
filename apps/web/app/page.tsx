@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,6 +20,7 @@ import {
   Sun,
 } from "lucide-react";
 import { homePathForRole, useAuth } from "@/components/auth-context";
+import { useTheme } from "@/components/use-theme";
 import { cn } from "@/lib/utils";
 
 export default function SignInPage() {
@@ -32,26 +33,8 @@ export default function SignInPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const { theme, toggleTheme } = useTheme();
   const reducedMotion = useReducedMotion();
-
-  useEffect(() => {
-    const saved = window.localStorage.getItem("veritas.theme");
-    const next = saved === "dark" || saved === "light"
-      ? saved
-      : window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-    setTheme(next);
-    document.documentElement.classList.toggle("dark", next === "dark");
-    document.documentElement.dataset.theme = next;
-  }, []);
-
-  const toggleTheme = () => {
-    const next = theme === "dark" ? "light" : "dark";
-    setTheme(next);
-    document.documentElement.classList.toggle("dark", next === "dark");
-    document.documentElement.dataset.theme = next;
-    window.localStorage.setItem("veritas.theme", next);
-  };
 
   const isStudent = activeRole === "student";
   const isFaculty = activeRole === "faculty";
@@ -80,6 +63,20 @@ export default function SignInPage() {
     }
   };
 
+  const themeToggle = (
+    <button
+      type="button"
+      onClick={toggleTheme}
+      aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+      aria-pressed={theme === "dark"}
+      title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+      className="inline-flex h-10 shrink-0 items-center gap-2 rounded border border-light-outline-subtle bg-light-surface px-3 text-light-on-surface-muted shadow-sm transition-colors hover:bg-light-surface-subtle"
+    >
+      {theme === "dark" ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
+      <span className="hidden font-label text-label-sm sm:inline">{theme === "dark" ? "Light mode" : "Dark mode"}</span>
+    </button>
+  );
+
   return (
     <motion.div
       initial={reducedMotion ? false : { opacity: 0 }}
@@ -87,8 +84,9 @@ export default function SignInPage() {
       transition={{ duration: reducedMotion ? 0 : 0.35 }}
       className="min-h-screen grid grid-cols-1 lg:grid-cols-12"
     >
-      {/* Left brand & geometric proof panel */}
-      <aside className="lg:col-span-6 bg-light-on-background text-dark-on-background flex flex-col justify-between relative overflow-hidden">
+      {/* Left brand & geometric proof panel — desktop only. Phones get a compact
+          brand bar above the form so they reach the fields without scrolling. */}
+      <aside className="hidden lg:col-span-6 lg:flex bg-light-on-background text-dark-on-background flex-col justify-between relative overflow-hidden">
         <svg
           className="absolute inset-0 w-full h-full opacity-25 pointer-events-none"
           viewBox="0 0 640 800"
@@ -172,17 +170,37 @@ export default function SignInPage() {
         </footer>
       </aside>
 
-      {/* Right sign-in form */}
-      <main className="relative lg:col-span-6 flex items-center justify-center p-gutter-lg sm:p-gutter-xl bg-light-background">
-        <button type="button" onClick={toggleTheme} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`} aria-pressed={theme === "dark"} className="absolute right-4 top-4 z-20 inline-flex h-10 items-center gap-2 rounded border border-light-outline-subtle bg-light-surface px-3 text-light-on-surface-muted shadow-sm transition-colors hover:bg-light-surface-subtle">
-          {theme === "dark" ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
-          <span className="font-label text-label-sm">{theme === "dark" ? "Light mode" : "Dark mode"}</span>
-        </button>
+      {/* Sign-in form column */}
+      <main
+        className="relative lg:col-span-6 flex min-h-screen flex-col items-center justify-center gap-gutter-lg p-gutter-lg sm:p-gutter-xl bg-light-background"
+        style={{ paddingTop: "max(1.5rem, var(--safe-top))", paddingBottom: "max(1.5rem, var(--safe-bottom))" }}
+      >
+        {/* Compact brand bar + theme toggle for phones and tablets. */}
+        <div className="lg:hidden w-full max-w-md flex items-center justify-between gap-gutter-sm">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="w-10 h-10 shrink-0 rounded-md bg-brand-indigo flex items-center justify-center shadow-sm">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M7 8L3 12L7 16" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M17 8L21 12L17 16" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M9.5 12.5L11.5 14.5L15 10" stroke="#4FDBC8" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </div>
+            <div className="flex min-w-0 flex-col">
+              <span className="font-headline text-title-lg tracking-tight text-light-on-surface">VERITAS</span>
+              <span className="font-label text-label-sm text-light-on-surface-subtle truncate">Code Understanding &amp; Viva</span>
+            </div>
+          </div>
+          {themeToggle}
+        </div>
+
+        {/* Desktop theme toggle floats in the corner to keep the card centred. */}
+        <div className="hidden lg:block absolute right-4 top-4 z-20">{themeToggle}</div>
+
         <motion.div
           initial={reducedMotion ? false : { opacity: 0, y: 20, scale: 0.985 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: reducedMotion ? 0 : 0.48, delay: reducedMotion ? 0 : 0.12, ease: "easeOut" }}
-          className="w-full max-w-md bg-light-surface border border-light-outline-subtle rounded-lg p-gutter-xl shadow-sm flex flex-col gap-gutter-lg"
+          className="w-full max-w-md bg-light-surface border border-light-outline-subtle rounded-lg p-gutter-lg sm:p-gutter-xl shadow-sm flex flex-col gap-gutter-lg"
         >
           <div className="flex flex-col gap-gutter-xs">
             <h2 className="font-headline text-headline-lg text-light-on-surface">Sign in to your workspace</h2>
@@ -201,14 +219,14 @@ export default function SignInPage() {
               whileHover={reducedMotion ? undefined : { y: -1 }}
               whileTap={reducedMotion ? undefined : { scale: 0.97 }}
               className={cn(
-                "flex items-center justify-center gap-2 py-2 px-3 rounded font-label text-label-md transition-colors duration-state-change",
+                "flex items-center justify-center gap-2 py-2 px-2 rounded font-label text-label-md transition-colors duration-state-change",
                 isStudent
                   ? "bg-light-surface text-light-on-surface shadow-sm"
                   : "text-light-on-surface-muted hover:text-light-on-surface"
               )}
             >
               <GraduationCap className="w-4 h-4 text-light-primary" aria-hidden="true" />
-              <span>Student</span>
+              <span className="truncate">Student</span>
             </motion.button>
             <motion.button
               type="button"
@@ -218,14 +236,14 @@ export default function SignInPage() {
               whileHover={reducedMotion ? undefined : { y: -1 }}
               whileTap={reducedMotion ? undefined : { scale: 0.97 }}
               className={cn(
-                "flex items-center justify-center gap-2 py-2 px-3 rounded font-label text-label-md transition-colors duration-state-change",
+                "flex items-center justify-center gap-2 py-2 px-2 rounded font-label text-label-md transition-colors duration-state-change",
                 isFaculty
                   ? "bg-light-surface text-light-on-surface shadow-sm"
                   : "text-light-on-surface-muted hover:text-light-on-surface"
               )}
             >
               <BookOpenCheck className="w-4 h-4" aria-hidden="true" />
-              <span>Faculty</span>
+              <span className="truncate">Faculty</span>
             </motion.button>
             <motion.button
               type="button"
@@ -235,14 +253,14 @@ export default function SignInPage() {
               whileHover={reducedMotion ? undefined : { y: -1 }}
               whileTap={reducedMotion ? undefined : { scale: 0.97 }}
               className={cn(
-                "flex items-center justify-center gap-2 py-2 px-3 rounded font-label text-label-md transition-colors duration-state-change",
+                "flex items-center justify-center gap-2 py-2 px-2 rounded font-label text-label-md transition-colors duration-state-change",
                 isAdmin
                   ? "bg-light-surface text-light-on-surface shadow-sm"
                   : "text-light-on-surface-muted hover:text-light-on-surface"
               )}
             >
               <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-              <span>Admin</span>
+              <span className="truncate">Admin</span>
             </motion.button>
           </div>
 
@@ -256,6 +274,7 @@ export default function SignInPage() {
                 <input
                   type="email"
                   required
+                  autoComplete="email"
                   placeholder={
                     isStudent
                       ? "ananya.verma@university.edu"
@@ -291,6 +310,7 @@ export default function SignInPage() {
                   id="password-input"
                   type={showPassword ? "text" : "password"}
                   required
+                  autoComplete="current-password"
                   placeholder="Enter your password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -334,9 +354,9 @@ export default function SignInPage() {
             </motion.button>
           </form>
 
-          <div className="pt-gutter-md border-t border-light-outline-subtle flex items-center justify-between gap-gutter-sm">
+          <div className="pt-gutter-md border-t border-light-outline-subtle flex flex-col gap-gutter-sm sm:flex-row sm:items-center sm:justify-between">
             <span className="font-body text-body-sm text-light-on-surface-muted">New to VERITAS?</span>
-            <div className="flex items-center gap-gutter-md">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-gutter-md">
               <Link
                 href="/register"
                 className="font-label text-label-md text-light-primary hover:underline"

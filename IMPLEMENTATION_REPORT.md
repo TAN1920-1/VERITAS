@@ -708,6 +708,59 @@ VERITAS completes a full student viva — code upload → AST analysis → exact
 
 > Newest entries at the top. `README.md` is the single authoritative project README; this file is the detailed per-task history.
 
+### 2027-01-02 — Mobile responsiveness, navigation drawer & theme-system unification
+
+**Requested:** make the whole application genuinely usable from 320 px up; add a mobile navigation
+drawer; make the light/dark theme consistent on every page and flash-free; responsive student,
+faculty and admin portals; touch-friendly forms/dialogs; polish; and verify with TypeScript + build.
+
+**Foundations (new / rewritten)**
+- [lib/theme.ts](file:///d:/techfiesta/apps/web/lib/theme.ts) (new) — single source of truth for
+  theming: `THEME_STORAGE_KEY`, `resolveInitialTheme()`, `applyTheme()`, `persistTheme()` and a
+  render-blocking `THEME_INIT_SCRIPT`.
+- [components/use-theme.ts](file:///d:/techfiesta/apps/web/components/use-theme.ts) (new) — the
+  `useTheme()` hook (adopts what the head script painted, then persists on change).
+- [app/layout.tsx](file:///d:/techfiesta/apps/web/app/layout.tsx) — injects the theme script in
+  `<head>` (**no wrong-theme flash**), adds a `viewport` export (`viewportFit: "cover"`,
+  per-scheme `themeColor`) and `suppressHydrationWarning` on `<html>`.
+- [app/globals.css](file:///d:/techfiesta/apps/web/app/globals.css) — `:root` safe-area tokens,
+  `overflow-x: clip` on `html`/`body`, media guards, and an expanded `html.dark` remap block that
+  re-tints every base surface/text/border token **and every opacity suffix actually used in the
+  codebase** (the project themes via attribute selectors, not `dark:` utilities).
+
+**Navigation shell**
+- [components/app-shell.tsx](file:///d:/techfiesta/apps/web/components/app-shell.tsx) (rewritten)
+  — the sidebar becomes a real mobile **modal drawer** (`role="dialog"`, `aria-modal`, focus move,
+  Escape to close, body-scroll lock, `w-72 max-w-[85vw]`, safe-area padding), auto-closing on route
+  change and on outside click. Top bar is compact on mobile with a hamburger, a mobile VERITAS mark
+  and a **mobile search toggle**; the `md:hidden` search row focuses automatically.
+  `padding-bottom: max(1.5rem, var(--safe-bottom))` keeps content clear of the nav.
+- [components/header-actions.tsx](file:///d:/techfiesta/apps/web/components/header-actions.tsx) —
+  `GlobalSearch` is no longer `hidden sm:flex` (so <640 px users get search), gained `autoFocus`,
+  and the notifications dropdown is clamped to `min(20rem, 100vw-2rem)` to stop 320 px overflow.
+
+**Portals & shared components** — student (`/student`, `submit`, `assessments/[id]`, `workspace`,
+`history`, `portfolio`), faculty (`/faculty`, `assessments`, `questions`, `analytics`, `compare`,
+`students`, `status`, `assessment-form`), admin (`/admin`, `students`, `faculty`, `invitations`,
+`analytics`, `audit`, `system-status`, `reason-confirm-modal`) and submissions
+(`submission-nav`, `markdown`, `role-avatar`, `student-visualizations`, `proctoring-guard`,
+`/account`, `evidence`/`analysis`/`viva`/`practical`/`timeline`): multi-column grids collapse to a
+single column, wide tables become horizontally scrollable or stacked `<dl>` records below `md`,
+Monaco heights use `clamp()` with `automaticLayout`, and toolbars/action rows wrap. No 3D remains.
+
+**Verification**
+```
+apps/web
+npx tsc --noEmit            => exit 0
+npx next build              => ✓ Compiled successfully; 37 routes; shared JS 103 kB
+npx playwright test e2e/responsive.spec.ts
+  320 / 375 / 390 / 430 / 768 / 1280 / 1440 px, light + dark => (see e2e/responsive.spec.ts)
+```
+`apps/web/e2e/responsive.spec.ts` was rewritten to assert, at each of the seven viewports: no
+horizontal overflow on the sign-in page and on authenticated pages, sidebar↔drawer switching at the
+`lg` breakpoint, search reachability (`searchbox` ≥ 768 px, `Open search` button below), and dark
+theme apply → persist across `page.reload()` → no overflow → restore light.
+
 ### 2026-12-27 — Proctoring: mark penalty, warning count, and suspension at 5
 
 **Requested:** when a student switches tabs, deduct marks (5 per violation), show a warning count,

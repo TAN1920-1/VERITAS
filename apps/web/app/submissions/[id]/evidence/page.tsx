@@ -178,7 +178,7 @@ export default function EvidenceReportPage() {
             {report?.original_filename})
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {report && (
             <Badge
               variant={report.llm_source === "rule_based" ? "success" : "violet"}
@@ -229,7 +229,7 @@ export default function EvidenceReportPage() {
               </div>
             </CardHeader>
             <CardContent>
-              <p className="font-body text-body-md leading-relaxed text-light-on-surface">
+              <p className="break-words font-body text-body-md leading-relaxed text-light-on-surface">
                 {report.overall_summary}
               </p>
             </CardContent>
@@ -250,7 +250,7 @@ export default function EvidenceReportPage() {
                 <div className="space-y-1">
                   <div className="font-label text-label-md text-light-tertiary">Strengths</div>
                   {report.faculty_decision.strengths?.length ? (
-                    <ul className="list-inside list-disc space-y-1 text-light-on-surface-muted">
+                    <ul className="list-inside list-disc space-y-1 break-words text-light-on-surface-muted">
                       {report.faculty_decision.strengths.map((s, i) => (
                         <li key={i}>{s}</li>
                       ))}
@@ -264,7 +264,7 @@ export default function EvidenceReportPage() {
                     Areas to Improve
                   </div>
                   {report.faculty_decision.improvements?.length ? (
-                    <ul className="list-inside list-disc space-y-1 text-light-on-surface-muted">
+                    <ul className="list-inside list-disc space-y-1 break-words text-light-on-surface-muted">
                       {report.faculty_decision.improvements.map((s, i) => (
                         <li key={i}>{s}</li>
                       ))}
@@ -278,7 +278,7 @@ export default function EvidenceReportPage() {
                     <div className="font-label text-label-md text-light-on-surface-muted">
                       Reviewer Note
                     </div>
-                    <p className="text-light-on-surface-muted">
+                    <p className="break-words text-light-on-surface-muted">
                       {report.faculty_decision.reviewer_note}
                     </p>
                   </div>
@@ -329,7 +329,7 @@ export default function EvidenceReportPage() {
                     <div className="font-label text-label-md text-light-on-surface-muted">
                       How this mark is calculated
                     </div>
-                    <p className="font-mono text-mono-sm text-light-on-surface-subtle">
+                    <p className="break-words font-mono text-mono-sm text-light-on-surface-subtle">
                       {report.mark_breakdown.formula}
                     </p>
                     <div className="overflow-x-auto">
@@ -423,10 +423,10 @@ export default function EvidenceReportPage() {
 
           {/* Proctoring violations (focus/tab-switch during proctored surfaces) */}
           {(report.proctoring_violation_count ?? 0) > 0 && (
-            <Card className="border-light-warning-container bg-light-warning-container/40">
+            <Card className="border-light-warning-container bg-warning-tint/40">
               <CardContent className="flex items-start gap-3 p-4">
                 <ShieldAlert className="h-5 w-5 shrink-0 text-light-warning" />
-                <div className="space-y-1 font-body text-body-sm text-light-on-warning-container">
+                <div className="space-y-1 break-words font-body text-body-sm text-light-on-warning-container">
                   <div className="font-title text-title-md">
                     Proctoring: {report.proctoring_violation_count} focus/tab-switch
                     violation{report.proctoring_violation_count === 1 ? "" : "s"} recorded
@@ -484,7 +484,7 @@ export default function EvidenceReportPage() {
                         )}
                       </div>
                     </div>
-                    <CardDescription>{item.explanation}</CardDescription>
+                    <CardDescription className="break-words">{item.explanation}</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4 font-body text-body-sm">
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -492,7 +492,7 @@ export default function EvidenceReportPage() {
                         <div className="font-label text-label-md text-light-secondary">
                           Code Evidence
                         </div>
-                        <ul className="list-inside list-disc space-y-1 text-light-on-surface-muted">
+                        <ul className="list-inside list-disc space-y-1 break-words text-light-on-surface-muted">
                           {item.supporting_code_evidence.map((e, i) => (
                             <li key={i}>{e}</li>
                           ))}
@@ -502,7 +502,7 @@ export default function EvidenceReportPage() {
                         <div className="font-label text-label-md text-light-primary">
                           Viva Evidence
                         </div>
-                        <ul className="list-inside list-disc space-y-1 text-light-on-surface-muted">
+                        <ul className="list-inside list-disc space-y-1 break-words text-light-on-surface-muted">
                           {item.supporting_viva_evidence.map((e, i) => (
                             <li key={i}>{e}</li>
                           ))}
@@ -512,11 +512,11 @@ export default function EvidenceReportPage() {
                         <div className="font-label text-label-md text-light-tertiary">
                           Practical Execution Evidence
                         </div>
-                        <p className="text-light-on-surface-muted">
+                        <p className="break-words text-light-on-surface-muted">
                           {item.practical_execution_evidence}
                         </p>
                         {item.confidence_limitations !== "None" && (
-                          <p className="pt-1 text-light-warning">
+                          <p className="break-words pt-1 text-light-warning">
                             Limitation: {item.confidence_limitations}
                           </p>
                         )}

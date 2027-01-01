@@ -101,12 +101,12 @@ export default function FacultyAnalyticsPage() {
           </p>
         </div>
         {assessments.length > 0 && (
-          <label className="flex items-center gap-2 font-label text-label-md text-light-on-surface-muted shrink-0">
+          <label className="flex w-full flex-col gap-1 font-label text-label-md text-light-on-surface-muted shrink-0 sm:w-auto sm:flex-row sm:items-center sm:gap-2">
             Assessment
             <select
               value={selected}
               onChange={(e) => setSelected(e.target.value)}
-              className="rounded border border-light-outline-subtle bg-light-surface px-2 py-1.5 font-body text-body-sm text-light-on-surface focus:outline-none focus:border-brand-indigo max-w-xs"
+              className="w-full rounded border border-light-outline-subtle bg-light-surface px-2 py-1.5 font-body text-body-sm text-light-on-surface focus:outline-none focus:border-brand-indigo sm:w-auto sm:max-w-xs"
             >
               {assessments.map((a) => (
                 <option key={a.id} value={a.id}>

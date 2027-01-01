@@ -147,17 +147,17 @@ export default function StudentDashboardPage() {
           </p>
         </div>
         <RoleAvatar role="student" name={user?.name || "Student"} message={avatarMessage} />
-        <div className="flex items-center gap-gutter-sm shrink-0">
+        <div className="flex w-full flex-col gap-gutter-sm md:w-auto md:flex-row md:items-center md:shrink-0">
           {latestSubmission ? (
-            <Link href={`/submissions/${latestSubmission.id}/analysis`}>
-              <Button size="lg">
+            <Link href={`/submissions/${latestSubmission.id}/analysis`} className="w-full md:w-auto">
+              <Button size="lg" className="w-full md:w-auto">
                 <Play className="w-4 h-4" aria-hidden="true" />
                 Continue Verification
               </Button>
             </Link>
           ) : (
-            <Link href="/student/submit">
-              <Button size="lg">
+            <Link href="/student/submit" className="w-full md:w-auto">
+              <Button size="lg" className="w-full md:w-auto">
                 <Upload className="w-4 h-4" aria-hidden="true" />
                 New Submission
               </Button>
@@ -222,7 +222,7 @@ export default function StudentDashboardPage() {
 
       {/* Available assessments */}
       <section className="flex flex-col gap-gutter-md">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="font-headline text-headline-md text-light-on-surface flex items-center gap-2">
             <CalendarClock className="w-4 h-4 text-light-primary" aria-hidden="true" />
             Upcoming assessments
@@ -274,7 +274,7 @@ export default function StudentDashboardPage() {
                       </header>
                       <div className="flex flex-col gap-1">
                         <h3 className="font-title text-title-lg text-light-on-surface">{a.title}</h3>
-                        <p className="font-body text-body-sm text-light-on-surface-subtle line-clamp-2">
+                        <p className="font-body text-body-sm text-light-on-surface-subtle break-words">
                           {a.description}
                         </p>
                       </div>

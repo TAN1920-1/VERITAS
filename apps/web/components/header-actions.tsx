@@ -94,15 +94,23 @@ function useOutsideClick<T extends HTMLElement>(
 export function GlobalSearch({
   isPrivileged,
   isAdmin = false,
+  autoFocus = false,
 }: {
   isPrivileged: boolean;
   isAdmin?: boolean;
+  /** Focus the field on mount — used by the mobile search row. */
+  autoFocus?: boolean;
 }) {
   const router = useRouter();
   const reducedMotion = useReducedMotion();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (autoFocus) inputRef.current?.focus();
+  }, [autoFocus]);
 
   useOutsideClick(containerRef, () => setOpen(false), open);
 
@@ -197,12 +205,13 @@ export function GlobalSearch({
   const showEmpty = query.trim().length >= 2 && !loading && !error && hits.length === 0;
 
   return (
-    <div ref={containerRef} className="relative flex-1 hidden sm:flex items-center">
+    <div ref={containerRef} className="relative flex w-full items-center">
       <Search
         className="w-4 h-4 text-light-on-surface-subtle absolute left-3 pointer-events-none"
         aria-hidden="true"
       />
       <input
+        ref={inputRef}
         type="search"
         value={query}
         onChange={(e) => {
@@ -233,7 +242,7 @@ export function GlobalSearch({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reducedMotion ? undefined : { opacity: 0, y: -6, scale: 0.985 }}
             transition={{ duration: 0.16, ease: "easeOut" }}
-            className="absolute top-full left-0 right-0 mt-2 z-50 rounded-md border border-light-outline-subtle bg-light-surface shadow-lg overflow-hidden origin-top"
+            className="absolute top-full left-0 right-0 mt-2 z-50 max-h-[min(70vh,32rem)] overflow-y-auto rounded-md border border-light-outline-subtle bg-light-surface shadow-lg origin-top"
           >
           {loading && (
             <div className="flex items-center gap-2 px-4 py-3 text-light-on-surface-muted font-body text-body-sm">
@@ -455,7 +464,7 @@ export function NotificationBell({ isPrivileged }: { isPrivileged: boolean }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reducedMotion ? undefined : { opacity: 0, y: -6, scale: 0.985 }}
             transition={{ duration: 0.16, ease: "easeOut" }}
-            className="absolute right-0 top-full mt-2 z-50 w-80 rounded-md border border-light-outline-subtle bg-light-surface shadow-lg overflow-hidden origin-top-right"
+            className="absolute right-0 top-full mt-2 z-50 w-[min(20rem,calc(100vw-2rem))] rounded-md border border-light-outline-subtle bg-light-surface shadow-lg overflow-hidden origin-top-right"
           >
           <div className="flex items-center justify-between px-4 py-2.5 border-b border-light-outline-subtle">
             <span className="font-title text-title-md text-light-on-surface">

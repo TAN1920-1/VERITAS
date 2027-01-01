@@ -129,9 +129,9 @@ export default function AdminFacultyPage() {
 
       {notice && (
         <div className="flex items-center justify-between gap-2 px-4 py-2.5 rounded bg-light-surface border border-light-tertiary text-light-on-surface">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <CheckCircle2 className="w-4 h-4 text-light-tertiary shrink-0" />
-            <span className="font-body text-body-sm">{notice}</span>
+            <span className="font-body text-body-sm break-words">{notice}</span>
           </div>
           <button
             type="button"
@@ -149,9 +149,9 @@ export default function AdminFacultyPage() {
           role="alert"
           className="flex items-center justify-between gap-3 px-4 py-3 rounded bg-light-error-container text-light-on-error-container"
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <AlertCircle className="w-4 h-4 shrink-0" />
-            <span className="font-body text-body-sm">{error}</span>
+            <span className="font-body text-body-sm break-words">{error}</span>
           </div>
           <Button variant="outline" size="sm" onClick={loadTeachers}>
             Retry
@@ -210,18 +210,18 @@ export default function AdminFacultyPage() {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-light-surface-subtle border-b border-light-outline-subtle">
-                  <th scope="col" className="px-gutter-lg py-3 font-label text-label-md text-light-on-surface-muted">Faculty</th>
+                  <th scope="col" className="px-gutter-md sm:px-gutter-lg py-3 font-label text-label-md text-light-on-surface-muted">Faculty</th>
                   <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-light-on-surface-muted">Department</th>
                   <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-light-on-surface-muted">Assigned courses</th>
                   <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-light-on-surface-muted">Last active</th>
                   <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-light-on-surface-muted">Status</th>
-                  <th scope="col" className="px-gutter-lg py-3 text-right font-label text-label-md text-light-on-surface-muted">Actions</th>
+                  <th scope="col" className="px-gutter-md sm:px-gutter-lg py-3 text-right font-label text-label-md text-light-on-surface-muted">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-light-outline-subtle">
                 {paginated.map((t) => (
                   <tr key={t.id} className="hover:bg-light-surface-subtle/50">
-                    <td className="px-gutter-lg py-3.5">
+                    <td className="px-gutter-md sm:px-gutter-lg py-3.5">
                       <span className="font-body text-body-md font-medium text-light-on-surface block">
                         {t.name}
                       </span>
@@ -251,7 +251,7 @@ export default function AdminFacultyPage() {
                         {t.status}
                       </Badge>
                     </td>
-                    <td className="px-gutter-lg py-3.5 text-right">
+                    <td className="px-gutter-md sm:px-gutter-lg py-3.5 text-right">
                       <div className="inline-flex items-center gap-2">
                         <Button variant="outline" size="sm" onClick={() => setDetailTeacher(t)}>
                           <Eye className="w-3.5 h-3.5" />
@@ -287,7 +287,7 @@ export default function AdminFacultyPage() {
         )}
       </div>
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <span className="font-body text-body-sm text-light-on-surface-subtle">
           Showing {paginated.length} of {teachers.length} faculty member
           {teachers.length === 1 ? "" : "s"} · Page {page + 1} of {totalPages}
@@ -321,13 +321,13 @@ export default function AdminFacultyPage() {
           aria-modal="true"
           aria-label="Faculty profile details"
         >
-          <div className="w-full max-w-lg bg-light-surface border border-light-outline-subtle rounded-lg shadow-xl p-gutter-lg flex flex-col gap-gutter-md animate-pop-in">
+          <div className="w-full max-w-lg max-h-[85vh] overflow-y-auto bg-light-surface border border-light-outline-subtle rounded-lg shadow-xl p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-md animate-pop-in">
             <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="font-title text-title-lg text-light-on-surface">
+              <div className="min-w-0">
+                <h2 className="font-title text-title-lg text-light-on-surface break-words">
                   {detailTeacher.name}
                 </h2>
-                <p className="font-body text-body-sm text-light-on-surface-muted">
+                <p className="font-body text-body-sm text-light-on-surface-muted break-words">
                   {detailTeacher.email}
                 </p>
               </div>
