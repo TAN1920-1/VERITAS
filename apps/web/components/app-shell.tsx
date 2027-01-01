@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
@@ -17,9 +18,11 @@ import {
   ListChecks,
   LogOut,
   Menu,
+  Moon,
   PlusSquare,
   Scale,
   ScrollText,
+  Sun,
   Upload,
   UserRound,
   Users,
@@ -90,6 +93,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const reducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("veritas.theme");
+    const next = saved === "dark" || saved === "light"
+      ? saved
+      : window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    setTheme(next);
+    document.documentElement.classList.toggle("dark", next === "dark");
+    document.documentElement.dataset.theme = next;
+  }, []);
+
+  const toggleTheme = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    document.documentElement.classList.toggle("dark", next === "dark");
+    document.documentElement.dataset.theme = next;
+    window.localStorage.setItem("veritas.theme", next);
+  };
 
   const isPublicRoute = PUBLIC_ROUTES.includes(pathname);
 
@@ -271,17 +294,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">{sidebar}</div>
 
       {/* Mobile sidebar drawer */}
-      {mobileOpen && (
-        <div className="lg:hidden fixed inset-0 z-40 flex">
-          <div className="w-64 h-full">{sidebar}</div>
-          <button
-            type="button"
-            aria-label="Close menu"
-            className="flex-1 bg-light-on-background/30 backdrop-blur-sm"
-            onClick={() => setMobileOpen(false)}
-          />
-        </div>
-      )}
+      <AnimatePresence>
+        {mobileOpen && (
+          <motion.div
+            className="lg:hidden fixed inset-0 z-40 flex"
+            initial={reducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reducedMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
+          >
+            <motion.div
+              className="w-64 h-full"
+              initial={reducedMotion ? false : { x: -24 }}
+              animate={{ x: 0 }}
+              exit={reducedMotion ? undefined : { x: -24 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+            >
+              {sidebar}
+            </motion.div>
+            <button
+              type="button"
+              aria-label="Close menu"
+              className="flex-1 bg-light-on-background/30 backdrop-blur-sm"
+              onClick={() => setMobileOpen(false)}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top utility bar */}
@@ -298,7 +337,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <GlobalSearch isPrivileged={isPrivileged} isAdmin={isAdmin} />
           </div>
 
-          <div className="flex items-center gap-gutter-md">
+          <div className="flex items-center gap-gutter-sm sm:gap-gutter-md">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+              aria-pressed={theme === "dark"}
+              title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+              className="inline-flex h-9 items-center gap-1.5 rounded border border-light-outline-subtle bg-light-surface px-2 text-light-on-surface-muted transition-colors hover:bg-light-surface-subtle hover:text-light-on-surface"
+            >
+              {theme === "dark" ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
+              <span className="hidden md:inline font-label text-label-sm">{theme === "dark" ? "Light" : "Dark"}</span>
+            </button>
             <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full bg-primary-tint text-light-primary font-label text-label-sm">
               {user.role === "student" ? "Student" : user.role === "admin" ? "Admin" : "Faculty"}
             </span>
@@ -340,7 +390,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <main className="flex-1 p-gutter-lg lg:p-gutter-xl">
-          <div className="max-w-7xl w-full mx-auto">{children}</div>
+          <motion.div
+            key={pathname}
+            initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: reducedMotion ? 0 : 0.22, ease: "easeOut" }}
+            className="max-w-7xl w-full mx-auto"
+          >{children}</motion.div>
         </main>
       </div>
     </div>

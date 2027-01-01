@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -17,6 +18,15 @@ import { api } from "@/lib/api";
 import type { ConceptMasteryItem, MasteryLevel, StudentPerformance } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+
+const StudentProgressExperience = dynamic(
+  () => import("@/components/student-visualizations").then((module) => module.StudentProgressExperience),
+  { ssr: false, loading: () => <div className="h-80 animate-pulse rounded-xl border border-light-outline-subtle bg-light-surface" aria-label="Loading progress visualization" /> }
+);
+const AssessmentPerformanceChart = dynamic(
+  () => import("@/components/student-visualizations").then((module) => module.AssessmentPerformanceChart),
+  { ssr: false, loading: () => <div className="h-72 animate-pulse rounded-xl border border-light-outline-subtle bg-light-surface" aria-label="Loading assessment chart" /> }
+);
 
 const masteryVariant = (mastery: MasteryLevel) => {
   if (mastery === "Strong") return "success" as const;
@@ -145,6 +155,13 @@ export default function StudentPerformancePage() {
           faculty confirmation.
         </p>
       </div>
+
+      <StudentProgressExperience
+        total={data.total_assessments}
+        completed={data.completed_assessments}
+        concepts={data.concept_mastery}
+      />
+      <AssessmentPerformanceChart activity={data.recent_activity} />
 
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
         <KpiCard

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   Activity,
@@ -23,8 +24,17 @@ import type { Assessment, Submission } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Skeleton, SkeletonMetric } from "@/components/ui/skeleton";
+import { Reveal, RevealItem } from "@/components/ui/motion";
+import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/components/auth-context";
 import { cn } from "@/lib/utils";
+
+const RoleAvatar = dynamic(() => import("@/components/role-avatar"), {
+  ssr: false,
+  loading: () => <div className="h-32 w-36 animate-pulse rounded-lg bg-light-surface-subtle" aria-label="Loading faculty avatar" />,
+});
 
 const statusVariant = (status?: string | null) => {
   if (status === "approved") return "success" as const;
@@ -33,8 +43,15 @@ const statusVariant = (status?: string | null) => {
   return "neutral" as const;
 };
 
+function greetingForHour(hour: number): string {
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
 export default function FacultyDashboardPage() {
   const { user } = useAuth();
+  const toast = useToast();
   const isAdmin = user?.role === "admin";
   const [assessments, setAssessments] = useState<Assessment[]>([]);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
@@ -78,10 +95,16 @@ export default function FacultyDashboardPage() {
     setSeeding(true);
     setError(null);
     try {
-      await api.seedDemo();
+      const res = await api.seedDemo();
       await loadData();
+      toast.success(
+        "Demo data seeded",
+        `${res.seeded_submissions.length} sample submission(s) created for “${res.assessment_id ? "the demo assessment" : "assessment"}”.`
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to seed demo data");
+      const message = err instanceof Error ? err.message : "Failed to seed demo data";
+      setError(message);
+      toast.error("Couldn't seed demo data", message);
     } finally {
       setSeeding(false);
     }
@@ -134,13 +157,26 @@ export default function FacultyDashboardPage() {
   return (
     <div className="flex flex-col gap-gutter-xl">
       {/* Page title & primary CTA */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
         <div className="flex flex-col gap-1">
-          <h1 className="font-headline text-headline-lg text-light-on-surface">Faculty Overview</h1>
+          <h1 className="font-headline text-headline-lg text-light-on-surface">
+            {greetingForHour(new Date().getHours())}, {user?.name?.split(" ")[0] || "Faculty"}
+          </h1>
           <p className="font-body text-body-md text-light-on-surface-muted">
             Monitor submission pipelines, AI viva completions, and pending rubric approvals.
           </p>
         </div>
+          <RoleAvatar
+            role="faculty"
+            name={user?.name || "Faculty"}
+            message={
+              loading
+                ? undefined
+                : pendingReviews > 0
+                ? `${pendingReviews} submission${pendingReviews === 1 ? "" : "s"} await your review.`
+                : "Your review queue is clear — nice work."
+            }
+          />
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Button variant="outline" size="sm" onClick={loadData} disabled={loading}>
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
@@ -167,8 +203,16 @@ export default function FacultyDashboardPage() {
       )}
 
       {/* KPI cards */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
-        <article className="bg-light-surface border border-light-outline-subtle rounded-md p-gutter-lg shadow-sm flex flex-col gap-2">
+      {loading ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <SkeletonMetric key={i} />
+          ))}
+        </div>
+      ) : (
+      <Reveal className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
+        <RevealItem>
+        <article className="bg-light-surface border border-light-outline-subtle rounded-md p-gutter-lg shadow-sm flex flex-col gap-2 h-full">
           <div className="flex items-center justify-between">
             <span className="font-label text-label-md text-light-on-surface-muted">Total Assessments</span>
             <Layers className="w-4 h-4 text-light-on-surface-subtle" aria-hidden="true" />
@@ -180,8 +224,10 @@ export default function FacultyDashboardPage() {
             Python verification labs
           </span>
         </article>
+        </RevealItem>
 
-        <article className="bg-light-surface border border-light-outline-subtle rounded-md p-gutter-lg shadow-sm flex flex-col gap-2">
+        <RevealItem>
+        <article className="bg-light-surface border border-light-outline-subtle rounded-md p-gutter-lg shadow-sm flex flex-col gap-2 h-full">
           <div className="flex items-center justify-between">
             <span className="font-label text-label-md text-light-on-surface-muted">Active Assessments</span>
             <Activity className="w-4 h-4 text-brand-blue" aria-hidden="true" />
@@ -193,8 +239,10 @@ export default function FacultyDashboardPage() {
             Currently published
           </span>
         </article>
+        </RevealItem>
 
-        <article className="bg-light-surface border border-light-outline-subtle rounded-md p-gutter-lg shadow-sm flex flex-col gap-2">
+        <RevealItem>
+        <article className="bg-light-surface border border-light-outline-subtle rounded-md p-gutter-lg shadow-sm flex flex-col gap-2 h-full">
           <div className="flex items-center justify-between">
             <span className="font-label text-label-md text-light-on-surface-muted">Total Submissions</span>
             <FileCode2 className="w-4 h-4 text-brand-teal" aria-hidden="true" />
@@ -206,8 +254,10 @@ export default function FacultyDashboardPage() {
             Across all assessments
           </span>
         </article>
+        </RevealItem>
 
-        <article className="bg-warning-tint border border-light-warning-container rounded-md p-gutter-lg shadow-sm flex flex-col gap-2">
+        <RevealItem>
+        <article className="bg-warning-tint border border-light-warning-container rounded-md p-gutter-lg shadow-sm flex flex-col gap-2 h-full">
           <div className="flex items-center justify-between">
             <span className="font-label text-label-md text-light-on-warning-container">Pending Reviews</span>
             <Clock className="w-4 h-4 text-light-warning" aria-hidden="true" />
@@ -219,7 +269,9 @@ export default function FacultyDashboardPage() {
             Ready for faculty sign-off
           </span>
         </article>
-      </section>
+        </RevealItem>
+      </Reveal>
+      )}
 
       {/* Pipeline chart + quick actions */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg">
@@ -249,39 +301,56 @@ export default function FacultyDashboardPage() {
             </div>
           </div>
 
-          {chartRows.length === 0 ? (
-            <p className="font-body text-body-sm text-light-on-surface-muted py-6">
-              No assessments yet. Create one or seed demo data to populate the pipeline.
-            </p>
-          ) : (
+          {loading ? (
             <div className="flex flex-col gap-gutter-md pt-gutter-sm">
-              {chartRows.map((row) => (
-                <div key={row.assessment.id} className="flex flex-col gap-1.5">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="font-label text-label-md text-light-on-surface truncate pr-3">
-                      {row.assessment.title}
-                    </span>
-                    <span className="font-mono text-mono-sm text-light-on-surface-subtle tabular-nums shrink-0">
-                      {row.total} submissions
-                    </span>
+                    <Skeleton className="h-3.5 w-40" />
+                    <Skeleton className="h-3 w-20" />
                   </div>
-                  <div className="w-full h-3 rounded-full bg-light-surface-subtle overflow-hidden flex">
-                    <div
-                      className="bg-brand-indigo h-full"
-                      style={{ width: `${(row.approved / maxTotal) * 100}%` }}
-                    />
-                    <div
-                      className="bg-brand-teal h-full"
-                      style={{ width: `${(row.vivaDone / maxTotal) * 100}%` }}
-                    />
-                    <div
-                      className="bg-light-outline h-full"
-                      style={{ width: `${(row.inProgress / maxTotal) * 100}%` }}
-                    />
-                  </div>
+                  <Skeleton className="h-3 w-full rounded-full" />
                 </div>
               ))}
             </div>
+          ) : chartRows.length === 0 ? (
+            <EmptyState
+              icon={Layers}
+              title="No assessments yet"
+              description="Create an assessment or seed demo data to populate the verification pipeline."
+              className="py-8"
+            />
+          ) : (
+            <Reveal className="flex flex-col gap-gutter-md pt-gutter-sm">
+              {chartRows.map((row) => (
+                <RevealItem key={row.assessment.id}>
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-label text-label-md text-light-on-surface truncate pr-3">
+                        {row.assessment.title}
+                      </span>
+                      <span className="font-mono text-mono-sm text-light-on-surface-subtle tabular-nums shrink-0">
+                        {row.total} submissions
+                      </span>
+                    </div>
+                    <div className="w-full h-3 rounded-full bg-light-surface-subtle overflow-hidden flex">
+                      <div
+                        className="bg-brand-indigo h-full transition-[width] duration-surface-enter ease-surface-enter"
+                        style={{ width: `${(row.approved / maxTotal) * 100}%` }}
+                      />
+                      <div
+                        className="bg-brand-teal h-full transition-[width] duration-surface-enter ease-surface-enter"
+                        style={{ width: `${(row.vivaDone / maxTotal) * 100}%` }}
+                      />
+                      <div
+                        className="bg-light-outline h-full transition-[width] duration-surface-enter ease-surface-enter"
+                        style={{ width: `${(row.inProgress / maxTotal) * 100}%` }}
+                      />
+                    </div>
+                  </div>
+                </RevealItem>
+              ))}
+            </Reveal>
           )}
         </div>
 
@@ -422,29 +491,35 @@ export default function FacultyDashboardPage() {
         </div>
 
         <div className="bg-light-surface border border-light-outline-subtle rounded-md overflow-hidden shadow-sm">
-          {submissions.length === 0 ? (
-            <div className="text-center py-10 font-body text-body-sm text-light-on-surface-muted">
-              {!isAdmin && scope === "mine" ? (
-                <>
-                  No submissions are in your review queue yet.
-                  <br />
-                  Submissions appear here when students submit to assessments you own or to
-                  unassigned assessments. If a submission was made to another faculty member&rsquo;s
-                  assessment it is outside your scope &mdash; switch to{" "}
-                  <span className="font-medium text-light-on-surface">All assessments</span> to
-                  review it.
-                </>
-              ) : (
-                <>
-                  No submissions yet. Click &ldquo;Seed Demo (A/B/C)&rdquo; above or submit via the
-                  Student view.
-                </>
-              )}
+          {loading ? (
+            <div className="divide-y divide-light-outline-subtle" aria-hidden="true">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="flex items-center gap-gutter-lg px-gutter-lg py-3.5">
+                  <Skeleton className="h-4 w-32" />
+                  <Skeleton className="h-4 w-44 flex-1" />
+                  <Skeleton className="h-5 w-20 rounded-full" />
+                  <Skeleton className="h-5 w-16 rounded-full" />
+                  <Skeleton className="h-8 w-24 rounded" />
+                </div>
+              ))}
             </div>
+          ) : submissions.length === 0 ? (
+            <EmptyState
+              icon={FileCode2}
+              title={!isAdmin && scope === "mine" ? "Your review queue is empty" : "No submissions yet"}
+              description={
+                !isAdmin && scope === "mine"
+                  ? "Submissions appear here when students submit to assessments you own or to unassigned assessments. Switch to “All assessments” to see the institution-wide queue."
+                  : "Seed demo data or submit through the student view to populate this queue."
+              }
+            />
           ) : visibleSubmissions.length === 0 ? (
-            <div className="text-center py-10 font-body text-body-sm text-light-on-surface-muted">
-              No submissions match the current filters.
-            </div>
+            <EmptyState
+              icon={Search}
+              title="No matching submissions"
+              description="Adjust the search term or status filter to see more results."
+              className="py-8"
+            />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">

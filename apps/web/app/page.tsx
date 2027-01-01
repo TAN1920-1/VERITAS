@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+import { motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -14,10 +16,17 @@ import {
   Lock,
   Mail,
   MessageSquareCode,
+  Moon,
   ShieldCheck,
+  Sun,
 } from "lucide-react";
 import { homePathForRole, useAuth } from "@/components/auth-context";
 import { cn } from "@/lib/utils";
+
+const LandingHeroScene = dynamic(() => import("@/components/landing-hero-scene"), {
+  ssr: false,
+  loading: () => null,
+});
 
 export default function SignInPage() {
   const router = useRouter();
@@ -29,6 +38,26 @@ export default function SignInPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const reducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("veritas.theme");
+    const next = saved === "dark" || saved === "light"
+      ? saved
+      : window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    setTheme(next);
+    document.documentElement.classList.toggle("dark", next === "dark");
+    document.documentElement.dataset.theme = next;
+  }, []);
+
+  const toggleTheme = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    document.documentElement.classList.toggle("dark", next === "dark");
+    document.documentElement.dataset.theme = next;
+    window.localStorage.setItem("veritas.theme", next);
+  };
 
   const isStudent = activeRole === "student";
   const isFaculty = activeRole === "faculty";
@@ -58,9 +87,15 @@ export default function SignInPage() {
   };
 
   return (
-    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12">
+    <motion.div
+      initial={reducedMotion ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: reducedMotion ? 0 : 0.35 }}
+      className="min-h-screen grid grid-cols-1 lg:grid-cols-12"
+    >
       {/* Left brand & geometric proof panel */}
       <aside className="lg:col-span-6 bg-light-on-background text-dark-on-background flex flex-col justify-between relative overflow-hidden">
+        <LandingHeroScene />
         <svg
           className="absolute inset-0 w-full h-full opacity-25 pointer-events-none"
           viewBox="0 0 640 800"
@@ -99,13 +134,23 @@ export default function SignInPage() {
         </header>
 
         <div className="relative z-10 mx-gutter-xl lg:mx-12 my-gutter-xl max-w-lg flex flex-col gap-gutter-lg">
-          <h1 className="font-display text-display-lg-mobile lg:text-display-lg text-light-on-primary text-balance">
+          <motion.h1
+            initial={reducedMotion ? false : { opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: reducedMotion ? 0 : 0.55, delay: reducedMotion ? 0 : 0.1 }}
+            className="font-display text-display-lg-mobile lg:text-display-lg text-light-on-primary text-balance"
+          >
             Verify understanding. Reveal real ability.
-          </h1>
-          <p className="font-body text-body-lg text-dark-on-surface-muted text-pretty">
+          </motion.h1>
+          <motion.p
+            initial={reducedMotion ? false : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: reducedMotion ? 0 : 0.5, delay: reducedMotion ? 0 : 0.2 }}
+            className="font-body text-body-lg text-dark-on-surface-muted text-pretty"
+          >
             Move beyond syntax-only autograders. VERITAS pairs Python AST analysis with
             code-grounded AI viva sessions and transparent, rubric-aligned faculty review.
-          </p>
+          </motion.p>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md pt-gutter-md">
             <div className="bg-dark-surface border border-dark-outline rounded-md p-gutter-md flex flex-col gap-1.5">
@@ -135,8 +180,17 @@ export default function SignInPage() {
       </aside>
 
       {/* Right sign-in form */}
-      <main className="lg:col-span-6 flex items-center justify-center p-gutter-lg sm:p-gutter-xl bg-light-background">
-        <div className="w-full max-w-md bg-light-surface border border-light-outline-subtle rounded-lg p-gutter-xl shadow-sm flex flex-col gap-gutter-lg">
+      <main className="relative lg:col-span-6 flex items-center justify-center p-gutter-lg sm:p-gutter-xl bg-light-background">
+        <button type="button" onClick={toggleTheme} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`} aria-pressed={theme === "dark"} className="absolute right-4 top-4 z-20 inline-flex h-10 items-center gap-2 rounded border border-light-outline-subtle bg-light-surface px-3 text-light-on-surface-muted shadow-sm transition-colors hover:bg-light-surface-subtle">
+          {theme === "dark" ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
+          <span className="font-label text-label-sm">{theme === "dark" ? "Light mode" : "Dark mode"}</span>
+        </button>
+        <motion.div
+          initial={reducedMotion ? false : { opacity: 0, y: 20, scale: 0.985 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: reducedMotion ? 0 : 0.48, delay: reducedMotion ? 0 : 0.12, ease: "easeOut" }}
+          className="w-full max-w-md bg-light-surface border border-light-outline-subtle rounded-lg p-gutter-xl shadow-sm flex flex-col gap-gutter-lg"
+        >
           <div className="flex flex-col gap-gutter-xs">
             <h2 className="font-headline text-headline-lg text-light-on-surface">Sign in to your workspace</h2>
             <p className="font-body text-body-md text-light-on-surface-muted">
@@ -146,11 +200,13 @@ export default function SignInPage() {
 
           {/* Role switcher */}
           <div role="tablist" aria-label="Account role" className="grid grid-cols-3 gap-1.5 p-1 bg-light-surface-subtle rounded border border-light-outline-subtle">
-            <button
+            <motion.button
               type="button"
               role="tab"
               aria-selected={isStudent}
               onClick={() => setActiveRole("student")}
+              whileHover={reducedMotion ? undefined : { y: -1 }}
+              whileTap={reducedMotion ? undefined : { scale: 0.97 }}
               className={cn(
                 "flex items-center justify-center gap-2 py-2 px-3 rounded font-label text-label-md transition-colors duration-state-change",
                 isStudent
@@ -160,12 +216,14 @@ export default function SignInPage() {
             >
               <GraduationCap className="w-4 h-4 text-light-primary" aria-hidden="true" />
               <span>Student</span>
-            </button>
-            <button
+            </motion.button>
+            <motion.button
               type="button"
               role="tab"
               aria-selected={isFaculty}
               onClick={() => setActiveRole("faculty")}
+              whileHover={reducedMotion ? undefined : { y: -1 }}
+              whileTap={reducedMotion ? undefined : { scale: 0.97 }}
               className={cn(
                 "flex items-center justify-center gap-2 py-2 px-3 rounded font-label text-label-md transition-colors duration-state-change",
                 isFaculty
@@ -175,12 +233,14 @@ export default function SignInPage() {
             >
               <BookOpenCheck className="w-4 h-4" aria-hidden="true" />
               <span>Faculty</span>
-            </button>
-            <button
+            </motion.button>
+            <motion.button
               type="button"
               role="tab"
               aria-selected={isAdmin}
               onClick={() => setActiveRole("admin")}
+              whileHover={reducedMotion ? undefined : { y: -1 }}
+              whileTap={reducedMotion ? undefined : { scale: 0.97 }}
               className={cn(
                 "flex items-center justify-center gap-2 py-2 px-3 rounded font-label text-label-md transition-colors duration-state-change",
                 isAdmin
@@ -190,7 +250,7 @@ export default function SignInPage() {
             >
               <ShieldCheck className="w-4 h-4" aria-hidden="true" />
               <span>Admin</span>
-            </button>
+            </motion.button>
           </div>
 
           <form className="flex flex-col gap-gutter-md" onSubmit={handleSignIn} noValidate>
@@ -261,9 +321,11 @@ export default function SignInPage() {
               </div>
             )}
 
-            <button
+            <motion.button
               type="submit"
               disabled={submitting}
+              whileHover={reducedMotion || submitting ? undefined : { scale: 1.015, y: -1 }}
+              whileTap={reducedMotion || submitting ? undefined : { scale: 0.985 }}
               className="mt-1 w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-2.5 rounded bg-light-primary text-light-on-primary font-label text-label-lg shadow-sm transition-colors duration-state-change ease-state-change hover:bg-brand-indigo focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-indigo focus-visible:ring-offset-2 disabled:opacity-60 disabled:pointer-events-none"
             >
               <span>
@@ -276,7 +338,7 @@ export default function SignInPage() {
                       : "Sign in as Admin"}
               </span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </button>
+            </motion.button>
           </form>
 
           <div className="pt-gutter-md border-t border-light-outline-subtle flex items-center justify-between gap-gutter-sm">
@@ -296,8 +358,8 @@ export default function SignInPage() {
               </Link>
             </div>
           </div>
-        </div>
+        </motion.div>
       </main>
-    </div>
+    </motion.div>
   );
 }

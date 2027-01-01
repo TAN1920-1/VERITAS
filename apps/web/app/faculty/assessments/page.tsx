@@ -8,6 +8,7 @@ import {
   ArchiveRestore,
   CalendarClock,
   Copy,
+  Layers,
   Plus,
   RefreshCw,
   Send,
@@ -19,6 +20,8 @@ import type { Assessment } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 type StatusFilter = "all" | "draft" | "published" | "archived";
@@ -180,13 +183,39 @@ export default function ManageAssessmentsPage() {
 
       <div className="bg-light-surface border border-light-outline-subtle rounded-md overflow-hidden shadow-sm">
         {loading ? (
-          <div className="py-10 text-center font-body text-body-sm text-light-on-surface-muted">
-            Loading assessments…
+          <div className="divide-y divide-light-outline-subtle" aria-hidden="true">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-gutter-lg px-gutter-lg py-3.5">
+                <div className="flex flex-col gap-1.5 flex-1">
+                  <Skeleton className="h-4 w-48" />
+                  <Skeleton className="h-3 w-64" />
+                </div>
+                <Skeleton className="h-5 w-20 rounded-full" />
+                <Skeleton className="h-4 w-10" />
+                <Skeleton className="h-8 w-24 rounded" />
+              </div>
+            ))}
           </div>
         ) : visible.length === 0 ? (
-          <div className="py-10 text-center font-body text-body-sm text-light-on-surface-muted">
-            No assessments in this view.
-          </div>
+          <EmptyState
+            icon={Layers}
+            title={assessments.length === 0 ? "No assessments yet" : "Nothing in this view"}
+            description={
+              assessments.length === 0
+                ? "Create your first assessment to start collecting verified student submissions."
+                : "There are no assessments with this status. Try a different filter."
+            }
+            action={
+              assessments.length === 0 ? (
+                <Link href="/faculty/assessments/new">
+                  <Button size="sm">
+                    <Plus className="h-3.5 w-3.5" />
+                    Create Assessment
+                  </Button>
+                </Link>
+              ) : undefined
+            }
+          />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">

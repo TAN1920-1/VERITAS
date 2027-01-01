@@ -2,14 +2,19 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowRight,
   BadgeCheck,
+  Building2,
+  CalendarDays,
   CheckCircle2,
+  GraduationCap,
   KeyRound,
   LogOut,
+  Mail,
   ShieldCheck,
   UserRound,
 } from "lucide-react";
@@ -25,6 +30,44 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
+
+const RoleAvatar = dynamic(() => import("@/components/role-avatar"), {
+  ssr: false,
+  loading: () => (
+    <div
+      className="h-32 w-36 animate-pulse rounded-lg bg-light-surface-subtle"
+      aria-label="Loading profile avatar"
+    />
+  ),
+});
+
+function formatDate(value?: string | null): string {
+  if (!value) return "—";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
+
+function MetaRow({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="flex items-center gap-2.5 rounded border border-light-outline-subtle bg-light-surface-subtle/60 px-3 py-2">
+      <Icon className="h-4 w-4 shrink-0 text-light-on-surface-subtle" />
+      <div className="flex flex-col min-w-0">
+        <span className="font-label text-label-sm text-light-on-surface-subtle">{label}</span>
+        <span className="font-body text-body-sm text-light-on-surface truncate">{value}</span>
+      </div>
+    </div>
+  );
+}
 
 function StatusBanner({ tone, message }: { tone: "error" | "success"; message: string }) {
   const cls =
@@ -71,6 +114,7 @@ function AdminInvitations() {
 export default function AccountPage() {
   const router = useRouter();
   const { user, setUser, logout } = useAuth();
+  const toast = useToast();
 
   const [name, setName] = useState(user?.name ?? "");
   const [studentNumber, setStudentNumber] = useState(user?.student_number ?? "");
@@ -110,8 +154,11 @@ export default function AccountPage() {
       });
       setUser(updated);
       setProfileMsg({ tone: "success", text: "Profile updated successfully." });
+      toast.success("Profile updated", "Your directory details have been saved.");
     } catch (err) {
-      setProfileMsg({ tone: "error", text: err instanceof Error ? err.message : "Update failed." });
+      const text = err instanceof Error ? err.message : "Update failed.";
+      setProfileMsg({ tone: "error", text });
+      toast.error("Couldn't update profile", text);
     } finally {
       setSavingProfile(false);
     }
@@ -138,8 +185,11 @@ export default function AccountPage() {
       setNewPassword("");
       setConfirmPassword("");
       setPwMsg({ tone: "success", text: "Password updated successfully." });
+      toast.success("Password updated", "Use your new password the next time you sign in.");
     } catch (err) {
-      setPwMsg({ tone: "error", text: err instanceof Error ? err.message : "Password change failed." });
+      const text = err instanceof Error ? err.message : "Password change failed.";
+      setPwMsg({ tone: "error", text });
+      toast.error("Couldn't change password", text);
     } finally {
       setSavingPw(false);
     }
@@ -157,6 +207,44 @@ export default function AccountPage() {
         <p className="font-body text-body-md text-light-on-surface-subtle">
           Manage your profile, credentials, and account status.
         </p>
+      </div>
+
+      {/* Profile hero — identity at a glance */}
+      <div className="bg-light-surface border border-light-outline-subtle rounded-md p-gutter-lg shadow-sm flex flex-col sm:flex-row items-center sm:items-start gap-gutter-lg">
+        <RoleAvatar
+          role={user.role === "student" ? "student" : "faculty"}
+          name={user.name}
+          message={
+            isStudent
+              ? "Keep up the momentum — your portfolio is growing."
+              : "Thanks for keeping the review queue moving."
+          }
+        />
+        <div className="flex flex-col gap-gutter-sm flex-1 min-w-0 text-center sm:text-left">
+          <div className="flex flex-col gap-1.5">
+            <h2 className="font-headline text-headline-md text-light-on-surface truncate">
+              {user.name}
+            </h2>
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+              <Badge variant="violet">
+                <BadgeCheck className="h-3.5 w-3.5" />
+                {user.role}
+              </Badge>
+              <Badge variant={user.status === "active" ? "success" : "neutral"}>{user.status}</Badge>
+              {user.university_name && <Badge variant="blue">{user.university_name}</Badge>}
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+            <MetaRow icon={Mail} label="Email" value={user.email} />
+            <MetaRow icon={CalendarDays} label="Member since" value={formatDate(user.created_at)} />
+            {user.student_number ? (
+              <MetaRow icon={GraduationCap} label="Student number" value={user.student_number} />
+            ) : null}
+            {user.department ? (
+              <MetaRow icon={Building2} label="Department" value={user.department} />
+            ) : null}
+          </div>
+        </div>
       </div>
 
       <Card>

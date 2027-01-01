@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { AlertCircle, X } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 
@@ -40,7 +41,7 @@ export function ReasonConfirmModal({
     }
   }, [open]);
 
-  if (!open) return null;
+  const reducedMotion = useReducedMotion();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,16 +57,29 @@ export function ReasonConfirmModal({
   const displayError = error || localError;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-light-on-background/40 backdrop-blur-sm p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="reason-modal-title"
-    >
-      <form
-        onSubmit={handleSubmit}
-        className="w-full max-w-md bg-light-surface border border-light-outline-subtle rounded-lg shadow-xl p-gutter-lg flex flex-col gap-gutter-md"
-      >
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-light-on-background/40 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="reason-modal-title"
+          initial={reducedMotion ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={reducedMotion ? undefined : { opacity: 0 }}
+          transition={{ duration: 0.18, ease: "easeOut" }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && !submitting) onCancel();
+          }}
+        >
+          <motion.form
+            onSubmit={handleSubmit}
+            initial={reducedMotion ? false : { opacity: 0, y: 12, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: 8, scale: 0.98 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+            className="w-full max-w-md bg-light-surface border border-light-outline-subtle rounded-lg shadow-xl p-gutter-lg flex flex-col gap-gutter-md"
+          >
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2
@@ -133,7 +147,9 @@ export function ReasonConfirmModal({
             {submitting ? "Saving…" : confirmLabel}
           </Button>
         </div>
-      </form>
-    </div>
+          </motion.form>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

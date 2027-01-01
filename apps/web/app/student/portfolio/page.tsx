@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -14,6 +15,11 @@ import { api } from "@/lib/api";
 import type { StudentPerformance } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+
+const AchievementMilestones = dynamic(
+  () => import("@/components/student-visualizations").then((module) => module.AchievementMilestones),
+  { ssr: false, loading: () => <div className="h-64 animate-pulse rounded-xl border border-light-outline-subtle bg-light-surface" aria-label="Loading verified milestones" /> }
+);
 
 export default function StudentPortfolioPage() {
   const [data, setData] = useState<StudentPerformance | null>(null);
@@ -112,6 +118,8 @@ export default function StudentPortfolioPage() {
           </span>
         </article>
       </section>
+
+      <AchievementMilestones verifiedCount={verified.length} />
 
       <section className="bg-light-surface border border-light-outline-subtle rounded-md overflow-hidden shadow-sm">
         <div className="px-gutter-lg py-4 border-b border-light-outline-subtle">

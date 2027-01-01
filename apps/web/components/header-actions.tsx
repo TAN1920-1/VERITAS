@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bell, Check, FileText, Loader2, Search, ShieldAlert, X } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { api } from "@/lib/api";
 import type { Assessment, Student, Submission } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -98,6 +99,7 @@ export function GlobalSearch({
   isAdmin?: boolean;
 }) {
   const router = useRouter();
+  const reducedMotion = useReducedMotion();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -224,8 +226,15 @@ export function GlobalSearch({
         className="w-full pl-9 pr-3 py-1.5 rounded bg-light-surface-subtle border border-light-outline-subtle font-body text-body-sm text-light-on-surface placeholder:text-light-on-surface-subtle focus:outline-none focus:border-brand-indigo focus-visible:ring-2 focus-visible:ring-brand-indigo"
       />
 
-      {open && (query.trim().length >= 2 || loading || error) && (
-        <div className="absolute top-full left-0 right-0 mt-2 z-50 rounded-md border border-light-outline-subtle bg-light-surface shadow-lg overflow-hidden">
+      <AnimatePresence>
+        {open && (query.trim().length >= 2 || loading || error) && (
+          <motion.div
+            initial={reducedMotion ? false : { opacity: 0, y: -6, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: -6, scale: 0.985 }}
+            transition={{ duration: 0.16, ease: "easeOut" }}
+            className="absolute top-full left-0 right-0 mt-2 z-50 rounded-md border border-light-outline-subtle bg-light-surface shadow-lg overflow-hidden origin-top"
+          >
           {loading && (
             <div className="flex items-center gap-2 px-4 py-3 text-light-on-surface-muted font-body text-body-sm">
               <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -275,8 +284,9 @@ export function GlobalSearch({
                 ))}
               </div>
             ))}
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -328,6 +338,7 @@ function useReadNotifications() {
 }
 
 export function NotificationBell({ isPrivileged }: { isPrivileged: boolean }) {
+  const reducedMotion = useReducedMotion();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   useOutsideClick(containerRef, () => setOpen(false), open);
@@ -425,14 +436,27 @@ export function NotificationBell({ isPrivileged }: { isPrivileged: boolean }) {
       >
         <Bell className="w-4 h-4" />
         {unread.length > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-brand-coral text-white font-label text-[10px] leading-4 text-center">
+          <motion.span
+            key={unread.length}
+            initial={reducedMotion ? false : { scale: 0.5, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: "spring", stiffness: 520, damping: 24 }}
+            className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-brand-coral text-white font-label text-[10px] leading-4 text-center"
+          >
             {unread.length > 9 ? "9+" : unread.length}
-          </span>
+          </motion.span>
         )}
       </button>
 
-      {open && (
-        <div className="absolute right-0 top-full mt-2 z-50 w-80 rounded-md border border-light-outline-subtle bg-light-surface shadow-lg overflow-hidden">
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={reducedMotion ? false : { opacity: 0, y: -6, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: -6, scale: 0.985 }}
+            transition={{ duration: 0.16, ease: "easeOut" }}
+            className="absolute right-0 top-full mt-2 z-50 w-80 rounded-md border border-light-outline-subtle bg-light-surface shadow-lg overflow-hidden origin-top-right"
+          >
           <div className="flex items-center justify-between px-4 py-2.5 border-b border-light-outline-subtle">
             <span className="font-title text-title-md text-light-on-surface">
               Notifications
@@ -546,8 +570,9 @@ export function NotificationBell({ isPrivileged }: { isPrivileged: boolean }) {
                 );
               })}
           </div>
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

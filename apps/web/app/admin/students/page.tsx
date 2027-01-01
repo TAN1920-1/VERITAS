@@ -651,12 +651,12 @@ export default function AdminStudentsPage() {
       {/* Student Detail Modal */}
       {detailOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-light-on-background/40 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-light-on-background/40 backdrop-blur-sm p-4 animate-fade-in"
           role="dialog"
           aria-modal="true"
           aria-label="Student account details"
         >
-          <div className="w-full max-w-2xl max-h-[85vh] overflow-y-auto bg-light-surface border border-light-outline-subtle rounded-lg shadow-xl p-gutter-lg flex flex-col gap-gutter-md">
+          <div className="w-full max-w-2xl max-h-[85vh] overflow-y-auto bg-light-surface border border-light-outline-subtle rounded-lg shadow-xl p-gutter-lg flex flex-col gap-gutter-md animate-pop-in">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="font-title text-title-lg text-light-on-surface">
