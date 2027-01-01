@@ -3,6 +3,12 @@ import type {
   AnalysisResponse,
   Assessment,
   AssessmentAnalytics,
+  AssessmentKind,
+  AssessmentPreview,
+  AssessmentQuestion,
+  AttemptStartResponse,
+  AttemptSubmitResponse,
+  AttemptSummary,
   AuditEntry,
   AuthResponse,
   AuthUser,
@@ -10,10 +16,13 @@ import type {
   InstitutionAnalytics,
   InvitationCreated,
   InvitationSummary,
+  LanguageInfo,
   PracticalRun,
   PracticalTask,
   QuestionBankResponse,
   RubricCriterion,
+  RunCodeResponse,
+  RunSqlResponse,
   Student,
   StudentBulkCreateResponse,
   StudentDetail,
@@ -247,21 +256,28 @@ export const api = {
   createAssessment: (payload: {
     title: string;
     description: string;
-    requirements: string;
+    requirements?: string;
+    assessment_type?: AssessmentKind;
+    instructions?: string;
+    allowed_languages?: string[];
+    duration_minutes?: number | null;
+    questions?: AssessmentQuestion[];
     rubric_criteria: RubricCriterion[];
     status?: "draft" | "published" | "archived";
     deadline?: string | null;
   }) =>
-    request<Assessment>(
-      "/assessments",
-      jsonInit("POST", { ...payload, programming_language: "python" })
-    ),
+    request<Assessment>("/assessments", jsonInit("POST", { ...payload })),
   updateAssessment: (
     id: string,
     payload: Partial<{
       title: string;
       description: string;
       requirements: string;
+      assessment_type: AssessmentKind;
+      instructions: string;
+      allowed_languages: string[];
+      duration_minutes: number | null;
+      questions: AssessmentQuestion[];
       rubric_criteria: RubricCriterion[];
       status: "draft" | "published" | "archived";
       deadline: string | null;
@@ -271,6 +287,75 @@ export const api = {
     request<Assessment>(`/assessments/${id}/duplicate`, { method: "POST" }),
   deleteAssessment: (id: string) =>
     request<void>(`/assessments/${id}`, { method: "DELETE" }),
+
+  // --- Multi-language / SQL / preview / attempts -----------------------------
+  listLanguages: (params?: { include_unavailable?: boolean }) =>
+    request<LanguageInfo[]>(
+      `/coding/languages${params?.include_unavailable ? "?include_unavailable=true" : ""}`
+    ),
+  runCode: (payload: {
+    language: string;
+    code: string;
+    mode?: "run" | "tests";
+    stdin?: string;
+    assessment_id?: string;
+    question_id?: string;
+    include_hidden?: boolean;
+  }) =>
+    request<RunCodeResponse>(
+      "/coding/run",
+      jsonInit("POST", payload),
+      { timeoutMs: LONG_TIMEOUT_MS }
+    ),
+  runSql: (payload: {
+    query: string;
+    assessment_id?: string;
+    question_id?: string;
+    schema_sql?: string;
+    sample_data_sql?: string;
+  }) =>
+    request<RunSqlResponse>(
+      "/coding/sql/run",
+      jsonInit("POST", payload),
+      { timeoutMs: LONG_TIMEOUT_MS }
+    ),
+
+  getAssessmentPreview: (id: string) =>
+    request<AssessmentPreview>(`/assessments/${id}/preview`),
+  getActiveAttempt: (assessmentId: string) =>
+    request<AttemptSummary | null>(`/assessments/${assessmentId}/attempts/active`),
+  startAttempt: (assessmentId: string) =>
+    request<AttemptStartResponse>(`/assessments/${assessmentId}/attempts`, {
+      method: "POST",
+    }),
+  getAttempt: (attemptId: string) => request<AttemptSummary>(`/attempts/${attemptId}`),
+  saveAttemptAnswer: (
+    attemptId: string,
+    questionId: string,
+    payload: { language?: string; code?: string; query?: string; text_answer?: string }
+  ) =>
+    request<AttemptSummary>(
+      `/attempts/${attemptId}/answers/${questionId}`,
+      jsonInit("PATCH", payload)
+    ),
+  submitAttempt: (
+    attemptId: string,
+    payload: { explanation?: string; cloud_ai_consent?: boolean; proctoring_violation_count?: number }
+  ) =>
+    request<AttemptSubmitResponse>(
+      `/attempts/${attemptId}/submit`,
+      jsonInit("POST", payload),
+      { timeoutMs: LONG_TIMEOUT_MS }
+    ),
+  getAttemptSubmission: (attemptId: string) =>
+    request<{
+      attempt_id: string;
+      submission_id?: string | null;
+      status: string;
+      total_marks_available?: number | null;
+      total_marks_awarded?: number | null;
+      execution_results: Record<string, unknown>[];
+    }>(`/attempts/${attemptId}/submission`),
 
   listSubmissions: (params?: {
     assessment_id?: string;

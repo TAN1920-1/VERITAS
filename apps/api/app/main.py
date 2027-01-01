@@ -16,7 +16,9 @@ from app.routers import (
     admin,
     analytics,
     assessments,
+    attempts,
     auth,
+    coding,
     demo,
     evidence,
     health,
@@ -68,6 +70,8 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(assessments.router)
+    app.include_router(attempts.router)
+    app.include_router(coding.router)
     app.include_router(submissions.router)
     app.include_router(viva.router)
     app.include_router(practical.router)

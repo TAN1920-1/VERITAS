@@ -44,6 +44,13 @@ const stageProgress = (s: Submission) => {
   return { pct: Math.round((stages.filter(Boolean).length / stages.length) * 100), stages };
 };
 
+const TYPE_LABEL: Record<string, string> = {
+  programming: "Programming",
+  sql: "SQL",
+  theory: "Theory",
+  mixed: "Mixed",
+};
+
 function greetingForHour(hour: number): string {
   if (hour < 12) return "Good morning";
   if (hour < 18) return "Good afternoon";
@@ -261,7 +268,9 @@ export default function StudentDashboardPage() {
                             Not Started
                           </span>
                         )}
-                        <Badge variant="blue">{a.programming_language}</Badge>
+                        <Badge variant="blue">
+                          {TYPE_LABEL[a.assessment_type] ?? a.assessment_type ?? "Programming"}
+                        </Badge>
                       </header>
                       <div className="flex flex-col gap-1">
                         <h3 className="font-title text-title-lg text-light-on-surface">{a.title}</h3>
@@ -286,10 +295,12 @@ export default function StudentDashboardPage() {
                     </div>
                     <footer className="pt-gutter-md border-t border-light-outline-subtle flex items-center justify-between">
                       <span className="font-body text-body-sm text-light-on-surface-subtle">
-                        {a.rubric_criteria.length} rubric criteria
+                        {a.questions?.length
+                          ? `${a.questions.length} question${a.questions.length === 1 ? "" : "s"}`
+                          : `${a.rubric_criteria.length} rubric criteria`}
                       </span>
-                      <Link href={`/student/submit?assessmentId=${a.id}`}>
-                        <Button size="sm">Submit Python File</Button>
+                      <Link href={`/student/assessments/${a.id}`}>
+                        <Button size="sm">Open Assessment</Button>
                       </Link>
                     </footer>
                   </article>

@@ -1,11 +1,13 @@
 import asyncio
 import base64
 import time
-from dataclasses import dataclass
-from typing import List
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional
 import docker
 from docker.errors import DockerException, ImageNotFound
 from app.core.config import get_settings
+from app.services.languages.registry import get_language
+from app.services.languages.runner import SqlOutcome, language_runner
 
 
 @dataclass
@@ -18,6 +20,10 @@ class SandboxResult:
     passed: bool
     tests_total: int = 0
     tests_passed: int = 0
+    # Populated by the multi-language adapters; empty for the legacy Python path.
+    compile_output: str = ""
+    compile_failed: bool = False
+    test_results: List[Any] = field(default_factory=list)
 
 
 def _build_test_harness(student_code: str, test_cases: List[dict]) -> str:
@@ -204,13 +210,86 @@ def _run_in_docker_sync(student_code: str, test_cases: List[dict]) -> SandboxRes
                 pass
 
 
+def _uses_legacy_python_harness(language: str, test_cases: List[dict]) -> bool:
+    """The original assert-based Python harness is used only for Python tasks
+    whose test cases are expressed as ``test_code`` snippets."""
+    if (language or "python").strip().lower() != "python":
+        return False
+    if not test_cases:
+        return False
+    return all(isinstance(tc, dict) and "test_code" in tc for tc in test_cases)
+
+
 class SandboxRunner:
-    async def run(self, student_code: str, test_cases: List[dict]) -> SandboxResult:
+    async def run(
+        self,
+        student_code: str,
+        test_cases: List[dict],
+        language: str = "python",
+    ) -> SandboxResult:
+        """Execute student code + verification tests inside an isolated Docker container.
+
+        Python tasks authored with ``test_code`` assertions keep the original
+        harness. Every other language (and Python tasks using IO test cases) is
+        dispatched to the modular multi-language adapter. Never executes
+        untrusted code on the FastAPI host.
         """
-        Execute student code + verification tests inside an isolated Docker container.
-        Never executes untrusted code on the FastAPI host.
-        """
-        return await asyncio.to_thread(_run_in_docker_sync, student_code, test_cases)
+        if _uses_legacy_python_harness(language, test_cases):
+            return await asyncio.to_thread(_run_in_docker_sync, student_code, test_cases)
+
+        spec = get_language(language)
+        if spec.is_sql:
+            raise ValueError("SQL statements must be executed via sandbox.run_sql().")
+
+        outcome = await language_runner.run_program(spec, student_code, tests=list(test_cases or []))
+        return SandboxResult(
+            status=outcome.status,
+            exit_code=outcome.exit_code,
+            stdout=outcome.stdout,
+            stderr=outcome.stderr,
+            execution_time=outcome.execution_time,
+            passed=outcome.passed,
+            tests_total=outcome.tests_total,
+            tests_passed=outcome.tests_passed,
+            compile_output=outcome.compile_output,
+            compile_failed=outcome.compile_failed,
+            test_results=outcome.test_results,
+        )
+
+    async def run_input(
+        self,
+        language: str,
+        code: str,
+        stdin: str = "",
+    ) -> SandboxResult:
+        """Run a program once with the supplied stdin (no test assertions)."""
+        spec = get_language(language)
+        if spec.is_sql:
+            raise ValueError("SQL statements must be executed via sandbox.run_sql().")
+        outcome = await language_runner.run_program(spec, code, tests=[], stdin=stdin)
+        return SandboxResult(
+            status=outcome.status,
+            exit_code=outcome.exit_code,
+            stdout=outcome.stdout,
+            stderr=outcome.stderr,
+            execution_time=outcome.execution_time,
+            passed=outcome.passed,
+            tests_total=outcome.tests_total,
+            tests_passed=outcome.tests_passed,
+            compile_output=outcome.compile_output,
+            compile_failed=outcome.compile_failed,
+            test_results=outcome.test_results,
+        )
+
+    async def run_sql(
+        self,
+        schema_sql: str,
+        query: str,
+        expected_rows: Optional[List[List[str]]] = None,
+    ) -> SqlOutcome:
+        """Execute a read-only query against an isolated, throwaway SQLite database."""
+        spec = get_language("sql")
+        return await language_runner.run_sql(spec, schema_sql=schema_sql, query=query, expected_rows=expected_rows)
 
 
 sandbox = SandboxRunner()

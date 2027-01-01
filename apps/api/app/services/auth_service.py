@@ -74,6 +74,10 @@ async def ensure_indexes(db: AsyncIOMotorDatabase) -> None:
     await db.practical_tasks.create_index("submission_id")
     await db.runs.create_index("practical_task_id")
     await db.evidence.create_index("submission_id")
+    # Timed assessment attempts (multi-language / SQL workspace).
+    await db.attempts.create_index([("assessment_id", 1), ("user_id", 1), ("status", 1)])
+    await db.attempts.create_index("user_id")
+    await db.attempts.create_index("submission_id")
 
 
 async def _upsert_university(db, name: str, domain: Optional[str]) -> str:

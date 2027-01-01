@@ -234,6 +234,61 @@ export interface RubricCriterion {
   weight?: number | null;
 }
 
+export type AssessmentKind = "programming" | "sql" | "theory" | "mixed";
+export type QuestionSubmissionType = "code" | "sql" | "theory";
+
+export interface QuestionSample {
+  input: string;
+  output: string;
+  explanation: string;
+}
+
+export interface QuestionTestCase {
+  name: string;
+  stdin: string;
+  expected_stdout: string;
+  hidden: boolean;
+  marks?: number | null;
+}
+
+export interface SqlColumnSpec {
+  name: string;
+  type: string;
+  description: string;
+}
+
+export interface SqlTableSpec {
+  name: string;
+  description: string;
+  columns: SqlColumnSpec[];
+}
+
+export interface SqlQuestionConfig {
+  tables: SqlTableSpec[];
+  schema_sql: string;
+  sample_data_sql: string;
+  expected_columns: string[];
+  expected_rows: string[][];
+  allowed_keywords: string[];
+}
+
+export interface AssessmentQuestion {
+  id: string;
+  title: string;
+  statement: string;
+  submission_type: QuestionSubmissionType;
+  marks: number;
+  allowed_languages: string[];
+  input_format: string;
+  output_format: string;
+  constraints: string;
+  samples: QuestionSample[];
+  test_cases: QuestionTestCase[];
+  sql?: SqlQuestionConfig | null;
+  expected_answer_notes?: string;
+  time_limit_seconds?: number | null;
+}
+
 export interface Assessment {
   id: string;
   title: string;
@@ -247,6 +302,156 @@ export interface Assessment {
   submission_count?: number;
   created_by?: string | null;
   created_by_name?: string | null;
+  assessment_type: AssessmentKind;
+  instructions: string;
+  allowed_languages: string[];
+  duration_minutes?: number | null;
+  questions: AssessmentQuestion[];
+  total_marks: number;
+}
+
+export interface LanguageInfo {
+  id: string;
+  label: string;
+  monaco_id: string;
+  extension: string;
+  kind: "interpreted" | "compiled" | "sql";
+  starter_code: string;
+  notes: string;
+  available: boolean;
+}
+
+export interface PreviewSample {
+  input: string;
+  output: string;
+  explanation: string;
+}
+
+export interface PreviewQuestion {
+  id: string;
+  title: string;
+  statement: string;
+  submission_type: string;
+  marks: number;
+  allowed_languages: string[];
+  input_format: string;
+  output_format: string;
+  constraints: string;
+  samples: PreviewSample[];
+  visible_tests: { name: string; stdin: string; expected_stdout: string }[];
+  hidden_test_count: number;
+  sql_tables: SqlTableSpec[];
+  sql_schema: string;
+  sql_sample_data: string;
+}
+
+export interface AttemptAnswer {
+  question_id: string;
+  language?: string | null;
+  code?: string | null;
+  query?: string | null;
+  text_answer?: string | null;
+  updated_at?: string | null;
+}
+
+export interface AttemptSummary {
+  id: string;
+  assessment_id: string;
+  status: string;
+  started_at: string;
+  expires_at?: string | null;
+  submitted_at?: string | null;
+  seconds_remaining?: number | null;
+  answers: AttemptAnswer[];
+}
+
+export interface AssessmentPreview {
+  id: string;
+  title: string;
+  description: string;
+  instructions: string;
+  requirements: string;
+  assessment_type: string;
+  status: string;
+  deadline?: string | null;
+  duration_minutes?: number | null;
+  rubric_criteria: RubricCriterion[];
+  total_marks: number;
+  allowed_languages: string[];
+  questions: PreviewQuestion[];
+  submission_count: number;
+  active_attempt?: AttemptSummary | null;
+  submitted_attempt_count: number;
+  generated_at: string;
+}
+
+export interface AttemptStartResponse {
+  attempt: AttemptSummary;
+  server_time: string;
+  resumed: boolean;
+}
+
+export interface TestResultItem {
+  name: string;
+  passed: boolean;
+  status: string;
+  exit_code: number;
+  stdin: string;
+  expected_stdout: string;
+  actual_stdout: string;
+  stderr: string;
+}
+
+export interface RunCodeResponse {
+  language: string;
+  status: string;
+  exit_code: number;
+  stdout: string;
+  stderr: string;
+  compile_output: string;
+  execution_time: number;
+  passed: boolean;
+  tests_total: number;
+  tests_passed: number;
+  test_results: TestResultItem[];
+}
+
+export interface RunSqlResponse {
+  status: string;
+  columns: string[];
+  rows: string[][];
+  row_count: number;
+  truncated: boolean;
+  error: string;
+  execution_time: number;
+  passed?: boolean | null;
+  tests_total: number;
+  tests_passed: number;
+}
+
+export interface QuestionResult {
+  question_id: string;
+  title: string;
+  submission_type: string;
+  language?: string | null;
+  status: string;
+  tests_total: number;
+  tests_passed: number;
+  marks_available: number;
+  marks_awarded?: number | null;
+  detail: string;
+  execution_time: number;
+}
+
+export interface AttemptSubmitResponse {
+  attempt_id: string;
+  submission_id: string;
+  status: string;
+  submitted_at: string;
+  results: QuestionResult[];
+  total_marks_available: number;
+  total_marks_awarded: number;
+  provisional_note: string;
 }
 
 export interface ConceptItem {

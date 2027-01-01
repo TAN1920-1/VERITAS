@@ -9,6 +9,7 @@ import {
   CalendarClock,
   Copy,
   Layers,
+  Pencil,
   Plus,
   RefreshCw,
   Send,
@@ -328,6 +329,17 @@ export default function ManageAssessmentsPage() {
                               Restore
                             </Button>
                           )}
+                          <Link href={`/faculty/assessments/${a.id}/edit`}>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={busy}
+                              title="Edit questions, languages and settings"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                              Edit
+                            </Button>
+                          </Link>
                           <Button
                             size="sm"
                             variant="outline"
