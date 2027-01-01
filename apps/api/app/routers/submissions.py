@@ -17,6 +17,7 @@ from app.schemas.submission import (
 from app.services.analysis_service import run_submission_analysis
 from app.services.auth_service import ROLE_ADMIN, ROLE_FACULTY, ROLE_STUDENT
 from app.services.intelligence_service import build_evidence_timeline
+from app.services.languages.registry import assessment_accepted_extensions
 from app.utils.access import ensure_submission_access, is_privileged
 from app.utils.oid import parse_object_id, serialize_doc
 
@@ -146,9 +147,12 @@ async def create_submission(
         )
 
     filename = file.filename or ""
-    if not filename.lower().endswith(".py"):
+    allowed_extensions = assessment_accepted_extensions(assessment)
+    if allowed_extensions and not filename.lower().endswith(tuple(allowed_extensions)):
         raise VeritasError(
-            "Only Python (.py) files are accepted.",
+            "Unsupported file type. This assessment accepts: "
+            + ", ".join(allowed_extensions)
+            + ".",
             status_code=400,
             code="INVALID_FILE_TYPE",
         )
@@ -166,7 +170,7 @@ async def create_submission(
     raw_bytes = await file.read()
     if len(raw_bytes) == 0:
         raise VeritasError(
-            "Uploaded Python file is empty.", status_code=400, code="EMPTY_FILE"
+            "Uploaded file is empty.", status_code=400, code="EMPTY_FILE"
         )
     if len(raw_bytes) > MAX_FILE_BYTES:
         raise VeritasError(
@@ -179,7 +183,7 @@ async def create_submission(
         source_code = raw_bytes.decode("utf-8")
     except UnicodeDecodeError:
         raise VeritasError(
-            "File must be valid UTF-8 encoded Python source code.",
+            "File must be valid UTF-8 encoded text.",
             status_code=400,
             code="INVALID_ENCODING",
         )

@@ -117,7 +117,7 @@ export default function StudentDashboardPage() {
     if (approvedResults.length > 0)
       return `You have ${approvedResults.length} verified result${approvedResults.length === 1 ? "" : "s"}. Keep it up!`;
     if (inProgressCount > 0) return "You're mid-verification — finish your viva and practical to unlock results.";
-    if (assessments.length > 0) return "Ready when you are. Submit your Python work to begin verification.";
+    if (assessments.length > 0) return "Ready when you are. Open an assessment to begin verification.";
     return "Welcome to VERITAS! Your assessments will appear here.";
   }, [loading, approvedResults.length, inProgressCount, assessments.length]);
 
@@ -142,7 +142,7 @@ export default function StudentDashboardPage() {
           </div>
           <h1 className="font-headline text-headline-lg text-light-on-surface">{greeting}</h1>
           <p className="font-body text-body-md text-light-on-surface-muted text-pretty">
-            Submit your Python assignment, complete the code-grounded AI viva, then verify your
+            Submit your assignment, complete the code-grounded AI viva, then verify your
             understanding with a sandboxed practical task.
           </p>
         </div>
@@ -243,7 +243,7 @@ export default function StudentDashboardPage() {
             <EmptyState
               icon={ClipboardList}
               title="No published assessments yet"
-              description="Once faculty publish an assessment it will appear here, ready for you to submit your Python work."
+              description="Once faculty publish an assessment it will appear here, ready for you to submit your work."
             />
           </div>
         ) : (
@@ -300,7 +300,7 @@ export default function StudentDashboardPage() {
                           : `${a.rubric_criteria.length} rubric criteria`}
                       </span>
                       <Link href={`/student/assessments/${a.id}`}>
-                        <Button size="sm">Open Assessment</Button>
+                        <Button size="sm">Submit</Button>
                       </Link>
                     </footer>
                   </article>
@@ -535,7 +535,7 @@ export default function StudentDashboardPage() {
             <EmptyState
               icon={Upload}
               title="No submissions yet"
-              description="Submit a Python file to start the analysis and viva flow."
+              description="Submit a program file to start the analysis and viva flow."
             />
           ) : (
             <div className="divide-y divide-light-outline-subtle">

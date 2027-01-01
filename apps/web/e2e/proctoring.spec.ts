@@ -13,7 +13,7 @@ test.describe("Proctoring on the submission form", () => {
     await expect(page).toHaveURL(/\/student$/);
     await page.goto("/student/submit");
     await expect(
-      page.getByRole("heading", { name: "Submit Python Assignment" })
+      page.getByRole("heading", { name: "Submit Assignment" })
     ).toBeVisible();
   });
 

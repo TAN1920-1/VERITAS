@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import dynamic from "next/dynamic";
 import { motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -22,11 +21,6 @@ import {
 } from "lucide-react";
 import { homePathForRole, useAuth } from "@/components/auth-context";
 import { cn } from "@/lib/utils";
-
-const LandingHeroScene = dynamic(() => import("@/components/landing-hero-scene"), {
-  ssr: false,
-  loading: () => null,
-});
 
 export default function SignInPage() {
   const router = useRouter();
@@ -95,7 +89,6 @@ export default function SignInPage() {
     >
       {/* Left brand & geometric proof panel */}
       <aside className="lg:col-span-6 bg-light-on-background text-dark-on-background flex flex-col justify-between relative overflow-hidden">
-        <LandingHeroScene />
         <svg
           className="absolute inset-0 w-full h-full opacity-25 pointer-events-none"
           viewBox="0 0 640 800"

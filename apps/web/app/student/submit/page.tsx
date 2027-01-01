@@ -19,6 +19,54 @@ import { Textarea } from "@/components/ui/input";
 
 const MAX_SIZE_BYTES = 100 * 1024;
 
+// Accepted source-file extensions per language, mirroring the backend registry
+// (apps/api/app/services/languages/registry.py) so the picker and the server
+// agree on what an assessment accepts.
+const ACCEPTED_EXTENSIONS: Record<string, string[]> = {
+  python: [".py"],
+  c: [".c"],
+  cpp: [".cpp", ".cc", ".cxx"],
+  java: [".java"],
+  javascript: [".js"],
+  typescript: [".ts"],
+  csharp: [".cs"],
+  go: [".go"],
+  php: [".php"],
+  kotlin: [".kt"],
+  sql: [".sql"],
+};
+
+/** Every language an assessment permits (assessment-level + per-question). */
+function assessmentLanguageIds(assessment: Assessment): string[] {
+  const ids: string[] = [];
+  const add = (value?: string | null) => {
+    if (typeof value === "string") {
+      const candidate = value.trim().toLowerCase();
+      if (candidate && !ids.includes(candidate)) ids.push(candidate);
+    }
+  };
+  (assessment.allowed_languages || []).forEach(add);
+  (assessment.questions || []).forEach((question) =>
+    (question.allowed_languages || []).forEach(add)
+  );
+  if (assessment.assessment_type === "sql") add("sql");
+  // Legacy assessments predate multi-language support and defaulted to Python.
+  if (ids.length === 0) add(assessment.programming_language || "python");
+  return ids;
+}
+
+/** Ordered, de-duplicated extensions the assessment accepts. */
+function assessmentAcceptedExtensions(assessment?: Assessment | null): string[] {
+  if (!assessment) return [];
+  const result: string[] = [];
+  for (const id of assessmentLanguageIds(assessment)) {
+    for (const ext of ACCEPTED_EXTENSIONS[id] ?? []) {
+      if (!result.includes(ext)) result.push(ext);
+    }
+  }
+  return result;
+}
+
 function SubmitFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -91,8 +139,16 @@ function SubmitFormContent() {
       setFile(null);
       return;
     }
-    if (!selected.name.toLowerCase().endsWith(".py")) {
-      setError("Only Python (.py) files are allowed.");
+    const current = assessments.find((a) => a.id === assessmentId) ?? null;
+    const allowedExtensions = assessmentAcceptedExtensions(current);
+    const lowerName = selected.name.toLowerCase();
+    if (
+      allowedExtensions.length > 0 &&
+      !allowedExtensions.some((ext) => lowerName.endsWith(ext))
+    ) {
+      setError(
+        `Unsupported file type. This assessment accepts: ${allowedExtensions.join(", ")}.`
+      );
       setFile(null);
       return;
     }
@@ -117,7 +173,7 @@ function SubmitFormContent() {
       return;
     }
     if (!file) {
-      setError("Please upload a Python (.py) file.");
+      setError("Please select your program file.");
       return;
     }
     if (explanation.trim().length < 10) {
@@ -144,6 +200,7 @@ function SubmitFormContent() {
   };
 
   const selectedAssessment = assessments.find((a) => a.id === assessmentId);
+  const acceptedExtensions = assessmentAcceptedExtensions(selectedAssessment);
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -157,11 +214,10 @@ function SubmitFormContent() {
       />
       <div>
         <h1 className="font-headline text-headline-lg text-light-on-surface">
-          Submit Python Assignment
+          Submit Assignment
         </h1>
         <p className="font-body text-body-md text-light-on-surface-subtle mt-1">
-          Upload one <span className="font-mono text-light-on-surface">.py</span> file and
-          explain your implementation approach.
+          Upload your program file and explain your implementation approach.
         </p>
         <div className="mt-2">
           <ProctoringNotice context="submission" violationCount={proctoringCount} />
@@ -218,7 +274,7 @@ function SubmitFormContent() {
 
             <div className="space-y-1.5">
               <label className="font-label text-label-md text-light-on-surface-muted">
-                Python File (.py, max 100 KB)
+                Program File (max 100 KB)
               </label>
               <label
                 onPointerDown={beginPickerSuppression}
@@ -230,21 +286,26 @@ function SubmitFormContent() {
               >
                 <Upload className="mb-2 h-6 w-6 text-light-primary" />
                 <span className="font-body text-body-md text-light-on-surface">
-                  {file ? file.name : "Click to select a .py file"}
+                  {file ? file.name : "Click to select your program file"}
                 </span>
-                <span className="mt-1 font-body text-body-sm text-light-on-surface-subtle">
+                <span className="mt-1 font-body text-body-sm text-light-on-surface-subtle text-center">
                   {file
                     ? `${(file.size / 1024).toFixed(1)} KB`
-                    : "UTF-8 Python source code only"}
+                    : "Upload the file in the programming language required by this assessment."}
                 </span>
                 <input
                   type="file"
-                  accept=".py"
+                  accept={acceptedExtensions.join(",")}
                   onChange={handleFileChange}
                   onClick={beginPickerSuppression}
                   className="hidden"
                 />
               </label>
+              <p className="font-body text-body-sm text-light-on-surface-subtle mt-1">
+                {acceptedExtensions.length > 0
+                  ? `Accepted formats: ${acceptedExtensions.join(", ")} • Max 100 KB`
+                  : "Max 100 KB"}
+              </p>
             </div>
 
             <div className="space-y-1.5">

@@ -8,7 +8,9 @@ test.describe("Student journey", () => {
   });
 
   test("dashboard shows the welcome banner and assessment pipeline", async ({ page }) => {
-    await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /Good (morning|afternoon|evening),/ })
+    ).toBeVisible();
     await expect(
       page.getByRole("heading", { name: "Upcoming assessments" })
     ).toBeVisible();
@@ -19,7 +21,7 @@ test.describe("Student journey", () => {
 
   test("student can open every portal page", async ({ page }) => {
     const pages: [string, string][] = [
-      ["/student/submit", "Submit Python Assignment"],
+      ["/student/submit", "Submit Assignment"],
       ["/student/performance", "Performance"],
       ["/student/history", "Assessment History"],
       ["/student/portfolio", "Learning Portfolio"],

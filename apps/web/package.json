@@ -12,8 +12,6 @@
   },
   "dependencies": {
     "@monaco-editor/react": "^4.6.0",
-    "@react-three/drei": "^10.7.9",
-    "@react-three/fiber": "^9.8.2",
     "clsx": "^2.1.1",
     "framer-motion": "^15.1.0",
     "katex": "^0.16.47",
@@ -22,8 +20,7 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "recharts": "^2.15.0",
-    "tailwind-merge": "^2.6.0",
-    "three": "^0.188.0"
+    "tailwind-merge": "^2.6.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

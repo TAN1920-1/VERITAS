@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import functools
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import docker
 from docker.errors import DockerException
@@ -374,6 +374,66 @@ def language_starter_code(language_id: str) -> str:
         return get_language(language_id).starter_code
     except KeyError:
         return ""
+
+
+# Accepted source-file extensions per language (first entry is canonical).
+# Used to validate uploads against the languages an assessment actually permits
+# rather than assuming Python.
+ACCEPTED_EXTENSIONS: Dict[str, Tuple[str, ...]] = {
+    "python": (".py",),
+    "c": (".c",),
+    "cpp": (".cpp", ".cc", ".cxx"),
+    "java": (".java",),
+    "javascript": (".js",),
+    "typescript": (".ts",),
+    "csharp": (".cs",),
+    "go": (".go",),
+    "php": (".php",),
+    "kotlin": (".kt",),
+    SQL_LANGUAGE_ID: (".sql",),
+}
+
+
+def accepted_extensions(language_ids) -> Tuple[str, ...]:
+    """Ordered, de-duplicated extensions accepted for a set of language ids."""
+    result: List[str] = []
+    for language_id in language_ids or ():
+        for ext in ACCEPTED_EXTENSIONS.get((language_id or "").strip().lower(), ()):
+            if ext not in result:
+                result.append(ext)
+    return tuple(result)
+
+
+def assessment_language_ids(assessment: Dict[str, Any]) -> Tuple[str, ...]:
+    """Every language an assessment permits (assessment-level + per-question).
+
+    Falls back to the legacy ``programming_language`` field (then Python) so
+    assessments stored before multi-language support keep working.
+    """
+    ids: List[str] = []
+
+    def add(value: Any) -> None:
+        if isinstance(value, str):
+            candidate = value.strip().lower()
+            if candidate and candidate not in ids:
+                ids.append(candidate)
+
+    for language_id in assessment.get("allowed_languages") or []:
+        add(language_id)
+    for question in assessment.get("questions") or []:
+        if isinstance(question, dict):
+            for language_id in question.get("allowed_languages") or []:
+                add(language_id)
+    if (assessment.get("assessment_type") or "") == "sql":
+        add(SQL_LANGUAGE_ID)
+    if not ids:
+        add(assessment.get("programming_language") or "python")
+    return tuple(ids)
+
+
+def assessment_accepted_extensions(assessment: Dict[str, Any]) -> Tuple[str, ...]:
+    """Extensions a submission to this assessment may use."""
+    return accepted_extensions(assessment_language_ids(assessment))
 
 
 @functools.lru_cache(maxsize=1)
