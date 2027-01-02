@@ -11,4 +11,7 @@ COPY eval /app/eval
 
 EXPOSE 8000
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Render (and most PaaS) assign the listening port through $PORT and expect the
+# service to bind it. Locally neither docker compose nor a plain `docker run`
+# sets PORT, so the fallback keeps the original 8000.
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

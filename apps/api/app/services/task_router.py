@@ -111,8 +111,14 @@ class TaskRouter:
             # The local layer is reserved for lightweight/simple work. A locally
             # configured legacy primary must not silently become the provider for
             # complex tasks; if no cloud provider is configured, callers degrade
-            # through their deterministic path instead.
-            if complexity == "complex" and not self._is_cloud(provider):
+            # through their deterministic path instead. LLM_LOCAL_ALLOW_COMPLEX
+            # is an explicit opt-in for local-first deployments and changes
+            # nothing unless a route lists "local" for the complex complexity.
+            if (
+                complexity == "complex"
+                and not self._is_cloud(provider)
+                and not settings.LLM_LOCAL_ALLOW_COMPLEX
+            ):
                 continue
             if not registry.is_available(provider.name):
                 continue

@@ -83,6 +83,12 @@ class Settings(BaseSettings):
     LLM_LOCAL_TIMEOUT_SECONDS: float = 12.0
     LLM_LOCAL_MAX_CONCURRENCY: int = 1
     LLM_LOCAL_CLOUD_FALLBACK_ENABLED: bool = False
+    # By default the local layer never serves "complex" tasks, so a locally
+    # reachable Ollama cannot silently become the provider for heavy work.
+    # Deployments that deliberately want local-first ordering for every task
+    # (e.g. a demo where the local GPU/CPU box is the intended primary) opt in
+    # here; the per-task order still has to list "local" via LLM_TASK_ROUTES_JSON.
+    LLM_LOCAL_ALLOW_COMPLEX: bool = False
 
     # Independently configured second hosted provider used only on controlled
     # failover. Supported names currently match the provider registry.

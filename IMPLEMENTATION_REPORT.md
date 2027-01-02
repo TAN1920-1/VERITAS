@@ -708,6 +708,72 @@ VERITAS completes a full student viva — code upload → AST analysis → exact
 
 > Newest entries at the top. `README.md` is the single authoritative project README; this file is the detailed per-task history.
 
+### 2027-01-02 — Ollama on the local PC via an authenticated Cloudflare Quick Tunnel
+
+**Requested:** let the (future) Render-hosted backend reach Ollama running on the local Windows PC
+through a free Cloudflare Quick Tunnel; **do not expose Ollama's API publicly without
+authentication**; add an authenticated reverse proxy; configure the Render env vars (tunnel URL,
+auth, model, enable/disable); keep the **Ollama → Groq → OpenRouter** fallback so the cloud
+providers still work when the PC/tunnel is offline; test the whole flow and document the start
+commands; free tools only; preserve existing code; report all changes; do not push.
+
+**Design decision — a loopback guard instead of exposing Ollama.** Quick Tunnels cannot carry
+Cloudflare Access policies, so `cloudflared tunnel --url http://127.0.0.1:11434` would publish an
+**unauthenticated** inference API on a public hostname. Instead the tunnel is pointed at a small
+guard that requires the same `Authorization: Bearer` token the backend already sends, and Ollama
+stays loopback-only.
+
+**New files**
+- [deploy/ollama-guard.py](file:///d:/techfiesta/deploy/ollama-guard.py) — stdlib-only
+  `ThreadingHTTPServer` reverse proxy. Requires a bearer secret (constant-time
+  `hmac.compare_digest`), strips hop-by-hop headers, forces `Accept-Encoding: identity`, proxies
+  GET/POST/HEAD to `127.0.0.1:11434`, returns an **OpenAI-shaped** `401` body (so the backend's
+  `_classify` maps it to a non-retryable `auth` error), exposes an unauthenticated `/guard/health`
+  liveness probe, and refuses to start without a secret. Secret is read from
+  `VERITAS_OLLAMA_GUARD_SECRET` so it never appears in the process list.
+- [deploy/start-ollama-stack.ps1](file:///d:/techfiesta/deploy/start-ollama-stack.ps1) — verifies
+  Ollama + model, picks the venv interpreter, resolves/generates the secret (persisted to
+  `.env.deploy`), starts the guard on `127.0.0.1:11435`, asserts authenticated calls work **and
+  anonymous calls return 401**, starts the Quick Tunnel against the **guard** port, scrapes the
+  public hostname, re-verifies publicly, then prints the Render env block.
+- [deploy/stop-ollama-stack.ps1](file:///d:/techfiesta/deploy/stop-ollama-stack.ps1) — stops the
+  tunnel and guard (leaves Ollama running) and reminds you to set `LLM_LOCAL_ENABLED=false`.
+- [deploy/README.md](file:///d:/techfiesta/deploy/README.md) — topology diagram, one-time setup,
+  start/stop commands, Render env table, fallback semantics, reboot behaviour and troubleshooting.
+- [.env.deploy](file:///d:/techfiesta/.env.deploy) — a single git-ignored value store for Atlas /
+  runtime / auth / Ollama / Groq / OpenRouter / OnlineCompiler / Vercel values (placeholders for
+  the user's private secrets; **not** auto-loaded by the app).
+
+**Modified files**
+- [apps/api/Dockerfile](file:///d:/techfiesta/apps/api/Dockerfile) — the `CMD` no longer hardcodes
+  port 8000; it is now `sh -c "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"` so Render
+  (which assigns `$PORT`) can route traffic. `docker compose` sets no `PORT`, so local runs keep 8000.
+- [apps/api/app/core/config.py](file:///d:/techfiesta/apps/api/app/core/config.py) — new
+  `LLM_LOCAL_ALLOW_COMPLEX` (default `false`).
+- [apps/api/app/services/task_router.py](file:///d:/techfiesta/apps/api/app/services/task_router.py)
+  — the local layer is still skipped for `complex` tasks unless `LLM_LOCAL_ALLOW_COMPLEX` is set, so
+  a reachable Ollama cannot silently take over heavy work unless the deployment opts in.
+- [.env.example](file:///d:/techfiesta/.env.example) — documents the new flag.
+
+**Generated secrets** (written in place into the git-ignored `.env.deploy`, never printed):
+`SECRET_KEY`, `FACULTY_INVITE_TOKEN` and the bootstrap `ADMIN_PASSWORD`. The admin password must be
+read from that file. The owner then supplied `MONGODB_URI` (Atlas), `ADMIN_EMAIL`, `LLM_API_KEY`
+(Groq) and `LLM_SECONDARY_API_KEY` (OpenRouter); all four were validated live — Atlas `ping` OK on
+cluster `atlas-40bbyu-shard-0` (server 8.0.40), Groq `HTTP 200` with `openai/gpt-oss-20b` present,
+OpenRouter `HTTP 200` (free tier) with `z-ai/glm-5.3:free` present. Still placeholders: `CORS_ORIGINS`,
+`OPENROUTER_HTTP_REFERER`, `NEXT_PUBLIC_API_URL` (the three deployed URLs) and the OnlineCompiler
+triple (Phase 7).
+
+**Verified** (using VERITAS's own provider/router code path against the live tunnel):
+`is_configured = True`, `health_check = True` (`/v1/models`), routing resolves to
+`ollama -> groq -> openrouter` for viva/evidence/practical tasks, live inference returned
+`{"status":"ok","path":"ollama-tunnel"}` in 8.2 s, and **anonymous public access returned 401**.
+
+**Outstanding:** Quick Tunnel hostnames rotate on every restart (`LLM_LOCAL_BASE_URL` must be
+updated in Render and redeployed); the "from the deployed backend" test needs the Render service,
+which does not exist yet. The OnlineCompiler.io key that was pasted into chat is treated as
+compromised and must be rotated. Nothing was committed or pushed.
+
 ### 2027-01-02 — Mobile responsiveness, navigation drawer & theme-system unification
 
 **Requested:** make the whole application genuinely usable from 320 px up; add a mobile navigation
