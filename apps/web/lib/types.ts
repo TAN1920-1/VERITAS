@@ -410,6 +410,7 @@ export interface RunCodeResponse {
   stderr: string;
   compile_output: string;
   execution_time: number;
+  memory_kb?: number | null;
   passed: boolean;
   tests_total: number;
   tests_passed: number;

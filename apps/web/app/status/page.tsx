@@ -10,6 +10,9 @@ interface HealthPayload {
   status: string;
   mongodb: string;
   docker_sandbox: string;
+  execution_backend: string;
+  sandbox_engine: string;
+  sandbox_detail: string;
   llm_provider: {
     provider: string;
     model?: string | null;
@@ -127,10 +130,13 @@ export default function StatusPage() {
             />
             <StatusRow
               icon={<ShieldCheck className="w-4 h-4" />}
-              label="Docker Sandbox"
+              label="Code Execution"
               value={health.docker_sandbox}
               healthy={health.docker_sandbox === "available"}
-              detail={`Ephemeral runner image: ${health.sandbox_image}`}
+              detail={
+                health.sandbox_detail ||
+                `${health.execution_backend} · ${health.sandbox_engine}`
+              }
             />
             <StatusRow
               icon={<Activity className="w-4 h-4" />}

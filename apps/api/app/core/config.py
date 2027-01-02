@@ -143,6 +143,17 @@ class Settings(BaseSettings):
     SANDBOX_PIDS_LIMIT: int = 32
     SANDBOX_MAX_OUTPUT_BYTES: int = 16384
 
+    # Code execution backend.
+    #   "docker"         -> local Docker daemon (development / self-hosted)
+    #   "onlinecompiler" -> OnlineCompiler.io hosted runner (production)
+    # Left blank, the backend is inferred: OnlineCompiler.io when an API key is
+    # configured, otherwise the Docker sandbox. There is never an automatic
+    # fallback from OnlineCompiler.io to Docker at request time.
+    CODE_EXECUTION_BACKEND: str = ""
+    ONLINECOMPILER_API_KEY: str = ""
+    ONLINECOMPILER_BASE_URL: str = "https://api.onlinecompiler.io"
+    ONLINECOMPILER_TIMEOUT_SECONDS: float = 40.0
+
     # Paths
     PROMPTS_DIR: str = str(ROOT_DIR / "packages" / "prompts")
     EVAL_DIR: str = str(ROOT_DIR / "eval")
@@ -150,6 +161,18 @@ class Settings(BaseSettings):
     @property
     def cors_origins_list(self) -> List[str]:
         return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+
+    @property
+    def execution_backend(self) -> str:
+        """Resolved code-execution backend: ``"docker"`` or ``"onlinecompiler"``."""
+        explicit = (self.CODE_EXECUTION_BACKEND or "").strip().lower()
+        if explicit in {"docker", "onlinecompiler"}:
+            return explicit
+        return "onlinecompiler" if (self.ONLINECOMPILER_API_KEY or "").strip() else "docker"
+
+    @property
+    def onlinecompiler_configured(self) -> bool:
+        return bool((self.ONLINECOMPILER_API_KEY or "").strip())
 
 
 @lru_cache()

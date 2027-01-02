@@ -173,8 +173,13 @@ async def _service_health() -> List[ServiceHealth]:
     mongo_ms = round((time.perf_counter() - t0) * 1000, 1)
 
     t1 = time.perf_counter()
-    docker_ok = await asyncio.to_thread(_check_docker)
-    docker_ms = round((time.perf_counter() - t1) * 1000, 1)
+    if settings.execution_backend == "onlinecompiler":
+        sandbox_ok = settings.onlinecompiler_configured
+        sandbox_engine = "OnlineCompiler.io"
+    else:
+        sandbox_ok = await asyncio.to_thread(_check_docker)
+        sandbox_engine = settings.SANDBOX_DOCKER_IMAGE
+    sandbox_ms = round((time.perf_counter() - t1) * 1000, 1)
 
     t2 = time.perf_counter()
     llm_status = llm.provider_status()
@@ -223,10 +228,26 @@ async def _service_health() -> List[ServiceHealth]:
         ServiceHealth(
             key="sandbox",
             label="Execution sandbox",
-            status="operational" if docker_ok else "degraded",
-            detail="Sandbox runtime available." if docker_ok else "Sandbox runtime is unavailable.",
-            remediation=None if docker_ok else "Start the Docker daemon and ensure the sandbox runner image is built.",
-            response_ms=docker_ms,
+            status="operational" if sandbox_ok else "degraded",
+            detail=(
+                f"Code execution available via {sandbox_engine}."
+                if sandbox_ok
+                else (
+                    "ONLINECOMPILER_API_KEY is not configured on the API host."
+                    if settings.execution_backend == "onlinecompiler"
+                    else "Sandbox runtime is unavailable."
+                )
+            ),
+            remediation=(
+                None
+                if sandbox_ok
+                else (
+                    "Set the ONLINECOMPILER_API_KEY environment variable on the API host."
+                    if settings.execution_backend == "onlinecompiler"
+                    else "Start the Docker daemon and ensure the sandbox runner image is built."
+                )
+            ),
+            response_ms=sandbox_ms,
             checked_at=now,
         ),
         ServiceHealth(

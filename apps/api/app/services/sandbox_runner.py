@@ -24,6 +24,8 @@ class SandboxResult:
     compile_output: str = ""
     compile_failed: bool = False
     test_results: List[Any] = field(default_factory=list)
+    # Peak memory reported by the execution provider (kilobytes), when known.
+    memory_kb: Optional[int] = None
 
 
 def _build_test_harness(student_code: str, test_cases: List[dict]) -> str:
@@ -227,19 +229,23 @@ class SandboxRunner:
         test_cases: List[dict],
         language: str = "python",
     ) -> SandboxResult:
-        """Execute student code + verification tests inside an isolated Docker container.
+        """Execute student code + verification tests on the configured backend.
 
         Python tasks authored with ``test_code`` assertions keep the original
-        harness. Every other language (and Python tasks using IO test cases) is
-        dispatched to the modular multi-language adapter. Never executes
-        untrusted code on the FastAPI host.
+        harness on the local Docker backend. With the OnlineCompiler.io backend
+        (production) every language, including the Python ``test_code`` harness,
+        is dispatched to the hosted runner. Never executes untrusted code on the
+        FastAPI host.
         """
-        if _uses_legacy_python_harness(language, test_cases):
-            return await asyncio.to_thread(_run_in_docker_sync, student_code, test_cases)
-
         spec = get_language(language)
         if spec.is_sql:
             raise ValueError("SQL statements must be executed via sandbox.run_sql().")
+
+        if (
+            _uses_legacy_python_harness(language, test_cases)
+            and get_settings().execution_backend != "onlinecompiler"
+        ):
+            return await asyncio.to_thread(_run_in_docker_sync, student_code, test_cases)
 
         outcome = await language_runner.run_program(spec, student_code, tests=list(test_cases or []))
         return SandboxResult(
@@ -254,6 +260,7 @@ class SandboxRunner:
             compile_output=outcome.compile_output,
             compile_failed=outcome.compile_failed,
             test_results=outcome.test_results,
+            memory_kb=outcome.memory_kb,
         )
 
     async def run_input(
@@ -279,6 +286,7 @@ class SandboxRunner:
             compile_output=outcome.compile_output,
             compile_failed=outcome.compile_failed,
             test_results=outcome.test_results,
+            memory_kb=outcome.memory_kb,
         )
 
     async def run_sql(

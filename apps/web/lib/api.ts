@@ -174,6 +174,9 @@ export const api = {
       status: string;
       mongodb: string;
       docker_sandbox: string;
+      execution_backend: string;
+      sandbox_engine: string;
+      sandbox_detail: string;
       llm_provider: {
         provider: string;
         model?: string | null;

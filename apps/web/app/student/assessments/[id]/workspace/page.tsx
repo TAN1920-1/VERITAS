@@ -903,6 +903,11 @@ export default function AssessmentWorkspacePage() {
                       <span className="font-body text-body-sm text-light-on-surface-subtle tabular-nums">
                         {codeResult.execution_time.toFixed(3)}s
                       </span>
+                      {typeof codeResult.memory_kb === "number" && (
+                        <span className="font-body text-body-sm text-light-on-surface-subtle tabular-nums">
+                          {(codeResult.memory_kb / 1024).toFixed(1)} MB
+                        </span>
+                      )}
                     </div>
                   </CardHeader>
                   <CardContent className="flex flex-col gap-3">

@@ -57,6 +57,8 @@ class RunCodeResponse(BaseModel):
     stderr: str = ""
     compile_output: str = ""
     execution_time: float = 0.0
+    # Peak memory reported by the execution provider (kilobytes), when known.
+    memory_kb: Optional[int] = None
     passed: bool = False
     tests_total: int = 0
     tests_passed: int = 0

@@ -25,7 +25,7 @@ validated before use.
    **at most one** follow-up question.
 3. **Practical verification** — the engine generates a code-modification task with tests,
    validates those tests against a reference solution, then runs the student's solution in
-   an isolated Docker sandbox.
+   an isolated execution sandbox (OnlineCompiler.io in production, Docker locally).
 4. **Evidence report** — a **4-layer** evidence synthesis (Code Analysis, Viva, Practical,
    Evidence Report) mapped onto each rubric criterion, with cross-verification and
    confidence scoring. Faculty review remains authoritative.
@@ -82,7 +82,7 @@ techfiesta/
 | Backend | FastAPI, Pydantic v2, Motor (async MongoDB) |
 | Intelligence | Python `ast` analyzer + deterministic rule engine (12 categories), optional LLM providers |
 | Persistence | MongoDB |
-| Sandbox | Docker (`python:3.11-slim`, no network, memory/CPU/PID limits) |
+| Sandbox | Pluggable code execution — OnlineCompiler.io (production) or a local Docker sandbox (`python:3.11-slim`, no network, memory/CPU/PID limits) |
 | Auth | JWT, roles: `student` / `faculty` / `admin` |
 
 ---
@@ -186,7 +186,28 @@ The seeding call itself requires a privileged session — sign in as the seeded 
 | `LLM_MAX_CONCURRENCY` | `1` | Max simultaneous inference requests |
 | `LLM_DEMO_CACHE_ENABLED` | `true` | Serve curated demo responses offline |
 | `LLM_*_PRICING_*` | *(empty)* | Optional dated token pricing used only for estimates when provider usage is available |
-| `SANDBOX_*` | see `.env.example` | Docker sandbox image, timeout, memory, CPU, PID and output limits |
+| `SANDBOX_*` | see `.env.example` | Docker sandbox image, timeout, memory, CPU, PID and output limits (local Docker backend only) |
+| `CODE_EXECUTION_BACKEND` | *(inferred)* | `onlinecompiler` \| `docker`. Blank = OnlineCompiler.io when `ONLINECOMPILER_API_KEY` is set, otherwise Docker |
+| `ONLINECOMPILER_API_KEY` | *(empty)* | **Backend-only** OnlineCompiler.io key. Required in production; never expose it to the frontend |
+| `ONLINECOMPILER_BASE_URL` | `https://api.onlinecompiler.io` | OnlineCompiler.io API base URL |
+| `ONLINECOMPILER_TIMEOUT_SECONDS` | `40` | Client timeout for an OnlineCompiler.io request |
+
+### 6.1 Code execution backend
+
+Student code is executed behind a single `SandboxRunner` seam, so the Run button, practical
+verification, Submit grading and hidden-test evaluation all share one execution path regardless
+of provider:
+
+- **Production (Render):** `CODE_EXECUTION_BACKEND=onlinecompiler`. Student programs are sent to
+  `POST https://api.onlinecompiler.io/api/run-code-sync/` with the language's real compiler id
+  (`python-3.14`, `g++-15`, `openjdk-25`, `nodejs-24`, `go-1.26`, `sqlite-3`, …). Set
+  `ONLINECOMPILER_API_KEY` in the Render dashboard. Render has no Docker daemon, so this is the
+  only viable production path.
+- **Local development:** leave `CODE_EXECUTION_BACKEND` blank (or set `docker`) with no
+  `ONLINECOMPILER_API_KEY` to use the local Docker sandbox exactly as before.
+- **No silent fallback:** when the OnlineCompiler.io backend is selected, a missing key or a
+  provider error surfaces as a clear error — it never falls back to Docker. A missing key is
+  reported by `GET /health` and by `/coding/run` as `EXECUTION_BACKEND_NOT_CONFIGURED`.
 
 ---
 
@@ -273,12 +294,13 @@ All routes are under the backend root (default `http://localhost:8000`).
 
 | Group | Selected endpoints |
 |-------|--------------------|
-| Health | `GET /health` (returns `mongodb`, `docker_sandbox`, `llm_provider`, `sandbox_image`, `checked_at`) |
+| Health | `GET /health` (returns `mongodb`, `docker_sandbox`, `execution_backend`, `sandbox_engine`, `sandbox_detail`, `llm_provider`, `sandbox_image`, `checked_at`) |
 | Auth | `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/register`, `POST /auth/activate`, `GET /auth/universities`, `PATCH /auth/profile`, `POST /auth/change-password` |
 | Assessments | `POST /assessments`, `GET /assessments`, `GET /assessments/{id}`, `PATCH /assessments/{id}`, `DELETE /assessments/{id}` |
 | Submissions | `POST /submissions`, `GET /submissions`, `GET /submissions/{id}`, `POST /submissions/{id}/analyze`, `POST /submissions/{id}/proctoring` |
 | Viva | `GET /viva/{submission_id}`, `POST /viva/{submission_id}/start`, `POST /viva/{session_id}/answer` |
 | Practical | `GET /practical/{submission_id}`, `POST /practical/{submission_id}/generate`, `POST /practical/{task_id}/run`, `GET /practical/{task_id}/runs` |
+| Coding (student editor) | `GET /coding/languages`, `POST /coding/run` (Run + test-case runs), `POST /coding/sql/run` |
 | Evidence | `GET /evidence/{submission_id}`, `POST /evidence/{submission_id}/generate`, `PATCH /evidence/{submission_id}/review` |
 | Analytics | `GET /analytics/student/me` (student self), `GET /analytics/student/by-identifier?student_identifier=` (faculty/admin), `GET /analytics/assessment/{assessment_id}` (faculty/admin), `GET /analytics/compare?student_identifier=` (faculty/admin) |
 | Students | `GET /students?q=&status=` (faculty/admin roster, university-scoped), `POST /students/bulk`, `PATCH /students/{id}/status` |

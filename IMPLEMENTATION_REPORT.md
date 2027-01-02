@@ -1,12 +1,67 @@
 # VERITAS — Hybrid, Fallback-First Intelligence Engine
 
-**Final Implementation Report (through Phase 27)**
+**Final Implementation Report (through Phase 28)**
 
 Core principle delivered: **VERITAS conducts a complete student viva using only its own Python-AST + rule-based engine — no Gemini, no OpenAI, no Ollama, no internet.** Optional LLM providers improve quality when present, but their absence or failure never interrupts the assessment workflow.
 
 ---
 
-## Phase 27 — Final Report & Acceptance (Part 10 & Part 11) (newest first)
+## Phase 28 — Production Code Execution via OnlineCompiler.io (Part 12)
+
+### 1. Reported problem
+The Student Panel **Run** button did not execute programs on the deployed app; the UI showed
+*"Sandbox runtime is unavailable. Start the Docker daemon and ensure the sandbox runner image is
+built."* The intended production execution provider is OnlineCompiler.io, not a local Docker sandbox.
+
+### 2. Root cause
+Execution was hard-wired to a **local Docker daemon** in three places:
+[registry.py](file:///d:/techfiesta/apps/api/app/services/languages/registry.py) (`_local_image_tags`),
+[runner.py](file:///d:/techfiesta/apps/api/app/services/languages/runner.py) (`_docker_client`) and
+[sandbox_runner.py](file:///d:/techfiesta/apps/api/app/services/sandbox_runner.py)
+(`_run_in_docker_sync`). **Render has no Docker daemon**, so `docker.from_env()` fails:
+`_local_image_tags()` returns empty → `image_available()` is always `False` → `/coding/languages`
+returns `[]` (Run disabled) → `POST /coding/run` returns `503 RUNTIME_UNAVAILABLE`, and the admin
+console rendered the exact reported string. The frontend Run wiring was correct; only the backend
+execution architecture was missing a hosted provider.
+
+### 3. Changes
+- **New adapter** [onlinecompiler.py](file:///d:/techfiesta/apps/api/app/services/languages/onlinecompiler.py):
+  a single HTTP boundary calling `POST {base}/api/run-code-sync/` with header
+  `Authorization: ONLINECOMPILER_API_KEY`, mapping `output` / `error` / `status` / `exit_code` /
+  `time` / `memory` back onto the existing `ExecutionOutcome` / `SqlOutcome` shapes (so the grader,
+  hidden tests and routers are unchanged). Exit codes 124 → timeout, 137 → memory kill, 139 → segfault;
+  provider failures map to `infrastructure_error` and **never** to Docker.
+- **Registry**: `LanguageSpec.onlinecompiler_id` added for all 11 languages with the provider's real
+  compiler IDs (`python-3.14`, `gcc-15`, `g++-15`, `openjdk-25`, `nodejs-24`, `typescript-deno`,
+  `dotnet-csharp-10`, `go-1.26`, `php-8.5`, `kotlin-2.4`, `sqlite-3`); `image_available()` now gates on
+  backend + key instead of only local Docker images.
+- **Dispatch** [runner.py](file:///d:/techfiesta/apps/api/app/services/languages/runner.py) /
+  [sandbox_runner.py](file:///d:/techfiesta/apps/api/app/services/sandbox_runner.py) route to the new
+  adapter when `execution_backend == "onlinecompiler"`; the Docker path is retained for local dev.
+- **Config** [config.py](file:///d:/techfiesta/apps/api/app/core/config.py): `CODE_EXECUTION_BACKEND`,
+  `ONLINECOMPILER_API_KEY`, `ONLINECOMPILER_BASE_URL`, `ONLINECOMPILER_TIMEOUT_SECONDS`; backend is
+  inferred from key presence when left blank. No request-time fallback to Docker.
+- **Clear errors** [coding.py](file:///d:/techfiesta/apps/api/app/routers/coding.py): missing key →
+  `503 EXECUTION_BACKEND_NOT_CONFIGURED`; unprovisioned runtime → `503 RUNTIME_UNAVAILABLE`. `RunCodeResponse`
+  gained `memory_kb`.
+- **Health/admin**: `GET /health` and the admin service check now report the **active** backend
+  (`execution_backend`, `sandbox_engine`, `sandbox_detail`) instead of only Docker status.
+- **Frontend**: execution output shows execution time + memory; `api.ts`/`types.ts`/`status` updated.
+- **Env templates**: `.env.example` and `.env.deploy` document the new variables (key stays private).
+
+### 4. Tests
+New suite [test_onlinecompiler.py](file:///d:/techfiesta/apps/api/tests/test_onlinecompiler.py)
+(29 tests) covers compiler-id mapping, availability/key gating, backend inference, Python/C++/Java
+execution, stdin, empty source, compilation vs runtime errors, timeouts, I/O and python-harness tests,
+SQL mapping, HTTP auth/unavailable/bad-request mapping, missing-credential and unsupported-language
+errors, and Docker-vs-OnlineCompiler dispatch. Backend suite passes (the only two failures are the
+pre-existing LLM live-provider tests, which fail because the developer `.env` holds live Groq/OpenRouter
+keys — unrelated to execution). Frontend `tsc --noEmit` and `next build` both pass.
+
+---
+
+
+## Phase 27 — Final Report & Acceptance (Part 10 & Part 11)
 
 ### 1. Existing problems discovered
 - **Docker builds silently stalled / could mispackage.** Neither the repo root nor `apps/web/`

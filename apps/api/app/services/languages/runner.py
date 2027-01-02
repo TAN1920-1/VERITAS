@@ -61,6 +61,8 @@ class ExecutionOutcome:
     compile_output: str = ""
     test_results: List[ProgramTestResult] = field(default_factory=list)
     compile_failed: bool = False
+    # Peak memory reported by the execution provider (kilobytes), when known.
+    memory_kb: Optional[int] = None
 
 
 def _b64(text: str) -> str:
@@ -571,7 +573,12 @@ def run_sql(
 
 
 class LanguageRunner:
-    """Async facade over the synchronous Docker adapters."""
+    """Async facade that dispatches to the configured execution backend.
+
+    The backend is chosen by ``settings.execution_backend`` (``docker`` for local
+    development, ``onlinecompiler`` for production). The Docker adapters remain
+    the local-development default; production never silently falls back to them.
+    """
 
     async def run_program(
         self,
@@ -580,6 +587,10 @@ class LanguageRunner:
         tests: Optional[List[Dict[str, Any]]] = None,
         stdin: str = "",
     ) -> ExecutionOutcome:
+        if get_settings().execution_backend == "onlinecompiler":
+            from app.services.languages import onlinecompiler
+
+            return await onlinecompiler.run_program_remote(spec, code, tests, stdin)
         return await asyncio.to_thread(run_program, spec, code, tests, stdin)
 
     async def run_sql(
@@ -589,6 +600,10 @@ class LanguageRunner:
         query: str,
         expected_rows: Optional[List[List[str]]] = None,
     ) -> SqlOutcome:
+        if get_settings().execution_backend == "onlinecompiler":
+            from app.services.languages import onlinecompiler
+
+            return await onlinecompiler.run_sql_remote(spec, schema_sql, query, expected_rows)
         return await asyncio.to_thread(run_sql, spec, schema_sql, query, expected_rows)
 
 

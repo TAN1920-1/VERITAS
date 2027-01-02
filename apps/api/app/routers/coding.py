@@ -10,6 +10,7 @@ from typing import Any, Dict, List
 from fastapi import APIRouter, Depends, Query
 
 from app.core.database import get_database
+from app.core.config import get_settings
 from app.core.deps import get_current_user, require_roles
 from app.core.errors import VeritasError
 from app.schemas.coding import (
@@ -50,13 +51,22 @@ def _spec_or_404(language: str):
 
 
 def _require_runtime(spec) -> None:
-    """Never route work to a runtime whose execution image is not provisioned."""
-    if not image_available(spec):
+    """Never route work to a runtime that cannot be executed on this deployment."""
+    if image_available(spec):
+        return
+    settings = get_settings()
+    if settings.execution_backend == "onlinecompiler" and not settings.onlinecompiler_configured:
         raise VeritasError(
-            f"The {spec.label} runtime is not available on this deployment.",
+            "Code execution is not configured on this deployment: "
+            "the ONLINECOMPILER_API_KEY environment variable is missing.",
             status_code=503,
-            code="RUNTIME_UNAVAILABLE",
+            code="EXECUTION_BACKEND_NOT_CONFIGURED",
         )
+    raise VeritasError(
+        f"The {spec.label} runtime is not available on this deployment.",
+        status_code=503,
+        code="RUNTIME_UNAVAILABLE",
+    )
 
 
 @router.get("/languages", response_model=List[LanguageInfo])
@@ -171,6 +181,7 @@ async def run_code(
         stderr=result.stderr,
         compile_output=result.compile_output,
         execution_time=result.execution_time,
+        memory_kb=result.memory_kb,
         passed=result.passed,
         tests_total=result.tests_total,
         tests_passed=result.tests_passed,

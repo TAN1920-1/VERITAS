@@ -36,6 +36,9 @@ class LanguageSpec:
     filename: str
     run_argv: Tuple[str, ...]
     compile_argv: Optional[Tuple[str, ...]] = None
+    # Compiler id used by the OnlineCompiler.io production backend. Empty means
+    # the language is only executable through the local Docker sandbox.
+    onlinecompiler_id: str = ""
     starter_code: str = ""
     memory_limit: str = "256m"
     cpu_quota: int = 50_000
@@ -180,6 +183,7 @@ LANGUAGES: Dict[str, LanguageSpec] = {
         docker_image="python:3.11-slim",
         filename="main.py",
         run_argv=("python", "{file}"),
+        onlinecompiler_id="python-3.14",
         starter_code=_PYTHON_STARTER,
         memory_limit="128m",
         pids_limit=32,
@@ -195,6 +199,7 @@ LANGUAGES: Dict[str, LanguageSpec] = {
         filename="main.c",
         compile_argv=("gcc", "-O2", "-std=c11", "-o", "/tmp/prog", "{file}", "-lm"),
         run_argv=("/tmp/prog",),
+        onlinecompiler_id="gcc-15",
         starter_code=_C_STARTER,
         memory_limit="256m",
         tmpfs_size="256m",
@@ -210,6 +215,7 @@ LANGUAGES: Dict[str, LanguageSpec] = {
         filename="main.cpp",
         compile_argv=("g++", "-O2", "-std=c++17", "-o", "/tmp/prog", "{file}"),
         run_argv=("/tmp/prog",),
+        onlinecompiler_id="g++-15",
         starter_code=_CPP_STARTER,
         memory_limit="256m",
         tmpfs_size="256m",
@@ -225,6 +231,7 @@ LANGUAGES: Dict[str, LanguageSpec] = {
         filename="Main.java",
         compile_argv=("javac", "-d", "/tmp", "{file}"),
         run_argv=("java", "-XX:+UseSerialGC", "-Xss64m", "-cp", "/tmp", "Main"),
+        onlinecompiler_id="openjdk-25",
         starter_code=_JAVA_STARTER,
         memory_limit="512m",
         tmpfs_size="256m",
@@ -240,6 +247,7 @@ LANGUAGES: Dict[str, LanguageSpec] = {
         docker_image="node:22-alpine",
         filename="main.js",
         run_argv=("node", "{file}"),
+        onlinecompiler_id="nodejs-24",
         starter_code=_JS_STARTER,
         memory_limit="256m",
         tmpfs_size="32m",
@@ -254,6 +262,7 @@ LANGUAGES: Dict[str, LanguageSpec] = {
         filename="main.ts",
         # Native type-stripping keeps execution offline (no npm install at run time).
         run_argv=("node", "--experimental-strip-types", "{file}"),
+        onlinecompiler_id="typescript-deno",
         starter_code=_TS_STARTER,
         memory_limit="256m",
         tmpfs_size="32m",
@@ -269,6 +278,7 @@ LANGUAGES: Dict[str, LanguageSpec] = {
         filename="Program.cs",
         compile_argv=("mcs", "-out:/tmp/prog.exe", "{file}"),
         run_argv=("mono", "/tmp/prog.exe"),
+        onlinecompiler_id="dotnet-csharp-10",
         starter_code=_CS_STARTER,
         memory_limit="512m",
         tmpfs_size="256m",
@@ -284,6 +294,7 @@ LANGUAGES: Dict[str, LanguageSpec] = {
         filename="main.go",
         compile_argv=("go", "build", "-o", "/tmp/prog", "{file}"),
         run_argv=("/tmp/prog",),
+        onlinecompiler_id="go-1.26",
         starter_code=_GO_STARTER,
         memory_limit="512m",
         # A cold GOPATH has no cached standard library, so the first build must
@@ -302,6 +313,7 @@ LANGUAGES: Dict[str, LanguageSpec] = {
         docker_image="php:8.3-cli-alpine",
         filename="main.php",
         run_argv=("php", "{file}"),
+        onlinecompiler_id="php-8.5",
         starter_code=_PHP_STARTER,
         memory_limit="256m",
         tmpfs_size="32m",
@@ -316,6 +328,7 @@ LANGUAGES: Dict[str, LanguageSpec] = {
         filename="main.kt",
         compile_argv=("kotlinc", "{file}", "-include-runtime", "-d", "/tmp/prog.jar"),
         run_argv=("java", "-jar", "/tmp/prog.jar"),
+        onlinecompiler_id="kotlin-2.4",
         starter_code=_KOTLIN_STARTER,
         memory_limit="1024m",
         pids_limit=128,
@@ -334,6 +347,7 @@ LANGUAGES: Dict[str, LanguageSpec] = {
         docker_image="python:3.11-slim",
         filename="query.sql",
         run_argv=(),
+        onlinecompiler_id="sqlite-3",
         starter_code=_SQL_STARTER,
         memory_limit="256m",
         pids_limit=32,
@@ -452,12 +466,22 @@ def _local_image_tags() -> frozenset:
 
 
 def image_available(spec: LanguageSpec) -> bool:
-    """True when the runtime's image is present locally and usable right now.
+    """True when the runtime can actually be executed right now.
 
-    Deliberately does **not** pull: a language is only advertised once its
-    runtime has actually been provisioned, so unsupported runtimes are never
-    shown to students as available.
+    With the OnlineCompiler.io backend a runtime is available as soon as the API
+    key is configured and the language has a provider compiler id. With the
+    Docker backend the runtime's image must be present locally and usable.
+
+    Deliberately does **not** pull and never falls back to Docker when the
+    OnlineCompiler.io backend is selected: unsupported runtimes are never shown
+    to students as available.
     """
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    if settings.execution_backend == "onlinecompiler":
+        return settings.onlinecompiler_configured and bool(spec.onlinecompiler_id)
+
     tags = _local_image_tags()
     if not tags:
         return False
