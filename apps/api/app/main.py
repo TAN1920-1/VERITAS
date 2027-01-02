@@ -55,12 +55,23 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    # Origins are deployment configuration (CORS_ORIGINS, comma separated) rather
+    # than hardcoded, so one image serves both localhost and the deployed pair of
+    # Vercel/Render URLs. allow_credentials stays off because the frontend
+    # authenticates with a Bearer token from localStorage - no cookies are set or
+    # read anywhere in the API, so credentialed CORS is not required. The explicit
+    # method/header lists keep the preflight answer minimal; Starlette merges in
+    # the always-safelisted headers (Accept, Accept-Language, Content-Language,
+    # Content-Type) itself, so only Authorization needs naming. Cache-Control and
+    # Pragma are listed because the web client sends every request with
+    # cache: "no-store", which browsers may surface as those two headers.
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins_list,
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "Cache-Control", "Pragma"],
+        max_age=600,
     )
 
     app.add_exception_handler(VeritasError, veritas_exception_handler)

@@ -708,6 +708,69 @@ VERITAS completes a full student viva — code upload → AST analysis → exact
 
 > Newest entries at the top. `README.md` is the single authoritative project README; this file is the detailed per-task history.
 
+### 2027-01-02 — CORS: allow the deployed Vercel origins explicitly
+
+**Requested:** fix `No 'Access-Control-Allow-Origin' header is present` between the frontend
+`https://veritas-eight-nu.vercel.app` and the backend `https://veritas-qq0u.onrender.com`; allow the
+Vercel origin plus `http://localhost:3000`; allow GET/POST/PUT/PATCH/DELETE/OPTIONS and the headers
+the frontend genuinely sends; set `allow_credentials=True` only if cookies/credentialed requests are
+actually used; make sure preflight is handled before auth; remove duplicate CORS configs; test the
+`/auth/login` preflight; keep auth, routes and behaviour intact; no wildcard origins with credentials.
+
+**Root cause (measured, not inferred).** A live probe of the deployed backend showed the origin is
+rejected outright:
+
+```
+OPTIONS https://veritas-qq0u.onrender.com/auth/login   -> HTTP 400  body: 'Disallowed CORS origin'
+   allow-origin : None
+GET  /health                                          -> HTTP 200  mongodb: connected
+POST /auth/login                                      -> HTTP 401  (correct app behaviour, no CORS header)
+```
+
+The deployed service was still returning `allow-methods: DELETE, GET, HEAD, OPTIONS, PATCH, POST,
+PUT, QUERY` and the mirrored `allow-headers`, i.e. the old `["*"]` configuration. The middleware was
+working correctly — `CORS_ORIGINS` on Render simply did not contain the Vercel origin, so every
+response lacked the header. **This is fixed by the environment variable alone; it does not require a
+code deploy.**
+
+**Modified**
+- [apps/api/app/main.py](file:///d:/techfiesta/apps/api/app/main.py#L58-L75) — `allow_credentials`
+  `True` → `False`, `allow_methods` `["*"]` → the six explicit verbs, `allow_headers` `["*"]` → an
+  explicit list, plus `max_age=600`. Origins remain `settings.cors_origins_list` (deployment config,
+  not hardcoded). Reasons: the frontend authenticates with a Bearer token from `localStorage` and the
+  API sets/reads **no cookies anywhere**, so credentialed CORS is not required and `False` also
+  removes the `"*"` + credentials hazard. `Cache-Control` and `Pragma` are in the header list because
+  the web client sends every request with `cache: "no-store"`, which browsers may surface as those
+  two headers. Starlette merges the always-safelisted headers itself, so `Content-Type` is covered
+  even though `application/json` is not itself a safelisted value.
+- [.env.deploy](file:///d:/techfiesta/.env.deploy) — `CORS_ORIGINS` and `NEXT_PUBLIC_API_URL`
+  filled with the real deployed URLs (were placeholders).
+
+**Duplicates:** none existed. A repo-wide search found exactly one `add_middleware` call and one
+`CORSMiddleware` registration; `main.py` is the only place CORS is configured.
+
+**Verification.** 13 in-process assertions against the real `app.main:app` object (via `TestClient`,
+lifespan deliberately not started so no database is involved) — all pass:
+`OPTIONS /auth/login` → 200 with `Access-Control-Allow-Origin` mirroring the Vercel origin;
+`allow-headers` = `Accept, Accept-Language, Authorization, Cache-Control, Content-Language,
+Content-Type, Pragma`; `allow-methods` covers all six verbs; `max-age: 600`; **no**
+`Access-Control-Allow-Credentials`; `Vary: Origin`. Preflight to the protected routes
+`/admin/overview`, `/submissions` and `/viva/{id}` returns 200 **without a token**, proving
+`CORSMiddleware` answers before authentication and routing. `http://localhost:3000` is still allowed,
+a foreign origin still gets `400 Disallowed CORS origin`, and real (non-preflight) `422`, `404` and
+`200` responses all carry the header. The existing backend suite was then run: **184 passed, 8
+skipped**.
+
+**Known, pre-existing limitation (not changed, out of scope).** `ServerErrorMiddleware` sits
+*outside* `CORSMiddleware` in the ASGI stack, so an **unhandled 500 carries no CORS headers** and the
+browser reports it as a CORS failure rather than the real error. Confirmed in-process: a 500 returned
+`access-control-allow-origin = None` with `content-type: application/json`. This will misdirect
+future debugging; fixing it means routing unhandled errors through a middleware inside the CORS layer,
+which changes error-handling behaviour and so was left alone.
+
+**Action required:** set `CORS_ORIGINS` in Render to
+`https://veritas-eight-nu.vercel.app,http://localhost:3000`. Nothing committed or pushed.
+
 ### 2027-01-02 — Ollama on the local PC via an authenticated Cloudflare Quick Tunnel
 
 **Requested:** let the (future) Render-hosted backend reach Ollama running on the local Windows PC
