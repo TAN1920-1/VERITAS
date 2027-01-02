@@ -8,7 +8,9 @@ test.describe("Faculty journey", () => {
   });
 
   test("overview renders KPIs and the seeded submission queue", async ({ page }) => {
-    await expect(page.getByRole("heading", { name: "Faculty Overview" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /Good (morning|afternoon|evening),/ })
+    ).toBeVisible();
     await expect(page.getByText("Total Submissions")).toBeVisible();
     await expect(
       page.getByRole("heading", { name: "Recent student submissions" })
@@ -21,7 +23,7 @@ test.describe("Faculty journey", () => {
     await expect(page.locator("table tbody tr").first()).toBeVisible();
 
     await page.getByLabel("Search submissions").fill("zzz-no-such-student");
-    await expect(page.getByText("No submissions match the current filters.")).toBeVisible();
+    await expect(page.getByText("No matching submissions")).toBeVisible();
 
     await page.getByLabel("Search submissions").fill("Sample");
     await expect(page.locator("table tbody tr").first()).toBeVisible();

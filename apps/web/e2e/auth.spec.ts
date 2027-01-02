@@ -13,19 +13,25 @@ test.describe("Authentication", () => {
   test("student signs in and lands on the student portal", async ({ page }) => {
     await signIn(page, DEMO.student.email, DEMO.student.password);
     await expect(page).toHaveURL(/\/student$/);
-    await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /Good (morning|afternoon|evening),/ })
+    ).toBeVisible();
   });
 
   test("faculty signs in and lands on the faculty console", async ({ page }) => {
     await signIn(page, DEMO.faculty.email, DEMO.faculty.password);
     await expect(page).toHaveURL(/\/faculty$/);
-    await expect(page.getByRole("heading", { name: "Faculty Overview" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /Good (morning|afternoon|evening),/ })
+    ).toBeVisible();
   });
 
-  test("admin shares the faculty console", async ({ page }) => {
+  test("admin lands on the administrator console", async ({ page }) => {
     await signIn(page, DEMO.admin.email, DEMO.admin.password);
-    await expect(page).toHaveURL(/\/faculty$/);
-    await expect(page.getByRole("heading", { name: "Faculty Overview" })).toBeVisible();
+    await expect(page).toHaveURL(/\/admin$/);
+    await expect(
+      page.getByRole("heading", { name: "Institution Overview" })
+    ).toBeVisible();
   });
 
   test("invalid credentials surface a friendly, non-leaky error", async ({ page }) => {
